@@ -1,0 +1,618 @@
+{
+  "started_utc": "2026-11-12T08:04:13.368729+00:00",
+  "profiles": {
+    "regional": {
+      "one_way_delay_ms": 15,
+      "uniform_jitter_plus_minus_ms": 4,
+      "drop_probability": 0
+    },
+    "variable": {
+      "one_way_delay_ms": 32,
+      "uniform_jitter_plus_minus_ms": 12,
+      "drop_probability": 0.0075
+    }
+  },
+  "timeout_per_socket_operation_seconds": 3,
+  "runs": 5,
+  "trials": [
+    {
+      "profile": "regional",
+      "run": 1,
+      "seed": 20261112,
+      "modes": {
+        "cold": {
+          "local_tcp_ms": 0.305,
+          "tls_via_ingress_ms": 84.199,
+          "status_roundtrip_ms": 37.018,
+          "on_demand_ms": 121.532
+        },
+        "warm": {
+          "local_tcp_ms": 0.384,
+          "tls_via_ingress_ms": 83.763,
+          "standby_auth_ms": 35.177,
+          "status_roundtrip_ms": 43.32,
+          "on_demand_ms": 43.32
+        }
+      },
+      "link": {
+        "to_exit": {
+          "stream_seed": "20261112/B/to_exit",
+          "sampled_datagrams": 23,
+          "delayed_datagrams": 23,
+          "dropped_datagrams": 0,
+          "forwarded_datagrams": 22
+        },
+        "from_exit": {
+          "stream_seed": "20261112/B/from_exit",
+          "sampled_datagrams": 22,
+          "delayed_datagrams": 22,
+          "dropped_datagrams": 0,
+          "forwarded_datagrams": 22
+        }
+      },
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 54226,
+        "target_host": "172.18.175.25",
+        "target_port": 50275,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "6bf06cc0-1e0e-4df7-830e-0adfead8ed01",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "startup_retries": [
+        {
+          "client": "client-b",
+          "reason": "QUIC handshake timeout",
+          "route": {
+            "active_port": 59081,
+            "legs": [
+              {
+                "source_port": 59081,
+                "to_exit": 10,
+                "from_exit": 0
+              }
+            ],
+            "request_queue": {
+              "pending": 0,
+              "delayed_by_policy": 0,
+              "enqueued": 0,
+              "released": 0,
+              "discarded_on_cut": 0
+            },
+            "reply_queue": {
+              "pending": 0,
+              "delayed_by_policy": 0,
+              "enqueued": 0,
+              "released": 0,
+              "discarded_on_cut": 0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "profile": "variable",
+      "run": 1,
+      "seed": 20261112,
+      "modes": {
+        "cold": {
+          "local_tcp_ms": 16.365,
+          "tls_via_ingress_ms": 155.275,
+          "status_roundtrip_ms": 91.009,
+          "on_demand_ms": 262.658
+        },
+        "warm": {
+          "local_tcp_ms": 12.179,
+          "tls_via_ingress_ms": 138.895,
+          "standby_auth_ms": 78.175,
+          "status_roundtrip_ms": 87.659,
+          "on_demand_ms": 87.659
+        }
+      },
+      "link": {
+        "to_exit": {
+          "stream_seed": "20261112/B/to_exit",
+          "sampled_datagrams": 24,
+          "delayed_datagrams": 24,
+          "dropped_datagrams": 0,
+          "forwarded_datagrams": 23
+        },
+        "from_exit": {
+          "stream_seed": "20261112/B/from_exit",
+          "sampled_datagrams": 24,
+          "delayed_datagrams": 24,
+          "dropped_datagrams": 0,
+          "forwarded_datagrams": 24
+        }
+      },
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 51633,
+        "target_host": "172.18.175.25",
+        "target_port": 38865,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "6bf06cc0-1e0e-4df7-830e-0adfead8ed01",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "startup_retries": []
+    },
+    {
+      "profile": "regional",
+      "run": 2,
+      "seed": 20261113,
+      "modes": {
+        "warm": {
+          "local_tcp_ms": 16.505,
+          "tls_via_ingress_ms": 70.864,
+          "standby_auth_ms": 37.728,
+          "status_roundtrip_ms": 41.705,
+          "on_demand_ms": 41.705
+        },
+        "cold": {
+          "local_tcp_ms": 12.136,
+          "tls_via_ingress_ms": 84.29,
+          "status_roundtrip_ms": 31.484,
+          "on_demand_ms": 127.918
+        }
+      },
+      "link": {
+        "to_exit": {
+          "stream_seed": "20261113/B/to_exit",
+          "sampled_datagrams": 26,
+          "delayed_datagrams": 26,
+          "dropped_datagrams": 0,
+          "forwarded_datagrams": 23
+        },
+        "from_exit": {
+          "stream_seed": "20261113/B/from_exit",
+          "sampled_datagrams": 25,
+          "delayed_datagrams": 25,
+          "dropped_datagrams": 0,
+          "forwarded_datagrams": 25
+        }
+      },
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 46470,
+        "target_host": "172.18.175.25",
+        "target_port": 33683,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "6bf06cc0-1e0e-4df7-830e-0adfead8ed01",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "startup_retries": []
+    },
+    {
+      "profile": "variable",
+      "run": 2,
+      "seed": 20261113,
+      "modes": {
+        "warm": {
+          "local_tcp_ms": 20.652,
+          "tls_via_ingress_ms": 151.126,
+          "standby_auth_ms": 106.462,
+          "status_roundtrip_ms": 72.129,
+          "on_demand_ms": 72.129
+        },
+        "cold": {
+          "local_tcp_ms": 0.352,
+          "tls_via_ingress_ms": 157.1,
+          "status_roundtrip_ms": 75.887,
+          "on_demand_ms": 233.348
+        }
+      },
+      "link": {
+        "to_exit": {
+          "stream_seed": "20261113/B/to_exit",
+          "sampled_datagrams": 27,
+          "delayed_datagrams": 27,
+          "dropped_datagrams": 0,
+          "forwarded_datagrams": 25
+        },
+        "from_exit": {
+          "stream_seed": "20261113/B/from_exit",
+          "sampled_datagrams": 27,
+          "delayed_datagrams": 27,
+          "dropped_datagrams": 0,
+          "forwarded_datagrams": 27
+        }
+      },
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 42262,
+        "target_host": "172.18.175.25",
+        "target_port": 51953,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "6bf06cc0-1e0e-4df7-830e-0adfead8ed01",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "startup_retries": []
+    },
+    {
+      "profile": "regional",
+      "run": 3,
+      "seed": 20261114,
+      "modes": {
+        "cold": {
+          "local_tcp_ms": 16.463,
+          "tls_via_ingress_ms": 71.91,
+          "status_roundtrip_ms": 55.969,
+          "on_demand_ms": 144.354
+        },
+        "warm": {
+          "local_tcp_ms": 14.303,
+          "tls_via_ingress_ms": 66.989,
+          "standby_auth_ms": 39.841,
+          "status_roundtrip_ms": 54.172,
+          "on_demand_ms": 54.172
+        }
+      },
+      "link": {
+        "to_exit": {
+          "stream_seed": "20261114/B/to_exit",
+          "sampled_datagrams": 24,
+          "delayed_datagrams": 24,
+          "dropped_datagrams": 0,
+          "forwarded_datagrams": 23
+        },
+        "from_exit": {
+          "stream_seed": "20261114/B/from_exit",
+          "sampled_datagrams": 23,
+          "delayed_datagrams": 23,
+          "dropped_datagrams": 0,
+          "forwarded_datagrams": 23
+        }
+      },
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 58613,
+        "target_host": "172.18.175.25",
+        "target_port": 33641,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "6bf06cc0-1e0e-4df7-830e-0adfead8ed01",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "startup_retries": []
+    },
+    {
+      "profile": "variable",
+      "run": 3,
+      "seed": 20261114,
+      "modes": {
+        "cold": {
+          "local_tcp_ms": 0.587,
+          "tls_via_ingress_ms": 366.988,
+          "status_roundtrip_ms": 100.165,
+          "on_demand_ms": 467.75
+        },
+        "warm": {
+          "local_tcp_ms": 0.408,
+          "tls_via_ingress_ms": 150.333,
+          "standby_auth_ms": 95.072,
+          "status_roundtrip_ms": 312.756,
+          "on_demand_ms": 312.756
+        }
+      },
+      "link": {
+        "to_exit": {
+          "stream_seed": "20261114/B/to_exit",
+          "sampled_datagrams": 31,
+          "delayed_datagrams": 30,
+          "dropped_datagrams": 1,
+          "forwarded_datagrams": 28
+        },
+        "from_exit": {
+          "stream_seed": "20261114/B/from_exit",
+          "sampled_datagrams": 32,
+          "delayed_datagrams": 31,
+          "dropped_datagrams": 1,
+          "forwarded_datagrams": 30
+        }
+      },
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 45250,
+        "target_host": "172.18.175.25",
+        "target_port": 47899,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "6bf06cc0-1e0e-4df7-830e-0adfead8ed01",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "startup_retries": []
+    },
+    {
+      "profile": "regional",
+      "run": 4,
+      "seed": 20261115,
+      "modes": {
+        "warm": {
+          "local_tcp_ms": 15.318,
+          "tls_via_ingress_ms": 64.88,
+          "standby_auth_ms": 44.721,
+          "status_roundtrip_ms": 37.594,
+          "on_demand_ms": 37.594
+        },
+        "cold": {
+          "local_tcp_ms": 0.389,
+          "tls_via_ingress_ms": 87.719,
+          "status_roundtrip_ms": 40.536,
+          "on_demand_ms": 128.652
+        }
+      },
+      "link": {
+        "to_exit": {
+          "stream_seed": "20261115/B/to_exit",
+          "sampled_datagrams": 24,
+          "delayed_datagrams": 24,
+          "dropped_datagrams": 0,
+          "forwarded_datagrams": 22
+        },
+        "from_exit": {
+          "stream_seed": "20261115/B/from_exit",
+          "sampled_datagrams": 24,
+          "delayed_datagrams": 24,
+          "dropped_datagrams": 0,
+          "forwarded_datagrams": 24
+        }
+      },
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 54433,
+        "target_host": "172.18.175.25",
+        "target_port": 50531,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "6bf06cc0-1e0e-4df7-830e-0adfead8ed01",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "startup_retries": []
+    },
+    {
+      "profile": "variable",
+      "run": 4,
+      "seed": 20261115,
+      "modes": {
+        "warm": {
+          "local_tcp_ms": 20.616,
+          "tls_via_ingress_ms": 121.744,
+          "standby_auth_ms": 87.043,
+          "status_roundtrip_ms": 87.37,
+          "on_demand_ms": 87.37
+        },
+        "cold": {
+          "local_tcp_ms": 16.367,
+          "tls_via_ingress_ms": 134.373,
+          "status_roundtrip_ms": 82.732,
+          "on_demand_ms": 233.48
+        }
+      },
+      "link": {
+        "to_exit": {
+          "stream_seed": "20261115/B/to_exit",
+          "sampled_datagrams": 27,
+          "delayed_datagrams": 27,
+          "dropped_datagrams": 0,
+          "forwarded_datagrams": 25
+        },
+        "from_exit": {
+          "stream_seed": "20261115/B/from_exit",
+          "sampled_datagrams": 27,
+          "delayed_datagrams": 27,
+          "dropped_datagrams": 0,
+          "forwarded_datagrams": 27
+        }
+      },
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 53906,
+        "target_host": "172.18.175.25",
+        "target_port": 41587,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "6bf06cc0-1e0e-4df7-830e-0adfead8ed01",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "startup_retries": []
+    },
+    {
+      "profile": "regional",
+      "run": 5,
+      "seed": 20261116,
+      "modes": {
+        "cold": {
+          "local_tcp_ms": 22.784,
+          "tls_via_ingress_ms": 79.945,
+          "status_roundtrip_ms": 48.729,
+          "on_demand_ms": 151.466
+        },
+        "warm": {
+          "local_tcp_ms": 24.093,
+          "tls_via_ingress_ms": 69.325,
+          "standby_auth_ms": 36.242,
+          "status_roundtrip_ms": 34.213,
+          "on_demand_ms": 34.213
+        }
+      },
+      "link": {
+        "to_exit": {
+          "stream_seed": "20261116/B/to_exit",
+          "sampled_datagrams": 23,
+          "delayed_datagrams": 23,
+          "dropped_datagrams": 0,
+          "forwarded_datagrams": 22
+        },
+        "from_exit": {
+          "stream_seed": "20261116/B/from_exit",
+          "sampled_datagrams": 24,
+          "delayed_datagrams": 24,
+          "dropped_datagrams": 0,
+          "forwarded_datagrams": 24
+        }
+      },
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 56375,
+        "target_host": "172.18.175.25",
+        "target_port": 57661,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "6bf06cc0-1e0e-4df7-830e-0adfead8ed01",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "startup_retries": []
+    },
+    {
+      "profile": "variable",
+      "run": 5,
+      "seed": 20261116,
+      "modes": {
+        "cold": {
+          "local_tcp_ms": 15.05,
+          "tls_via_ingress_ms": 135.704,
+          "status_roundtrip_ms": 102.179,
+          "on_demand_ms": 252.942
+        },
+        "warm": {
+          "local_tcp_ms": 13.475,
+          "tls_via_ingress_ms": 184.631,
+          "standby_auth_ms": 86.69,
+          "status_roundtrip_ms": 79.852,
+          "on_demand_ms": 79.852
+        }
+      },
+      "link": {
+        "to_exit": {
+          "stream_seed": "20261116/B/to_exit",
+          "sampled_datagrams": 25,
+          "delayed_datagrams": 25,
+          "dropped_datagrams": 0,
+          "forwarded_datagrams": 24
+        },
+        "from_exit": {
+          "stream_seed": "20261116/B/from_exit",
+          "sampled_datagrams": 24,
+          "delayed_datagrams": 24,
+          "dropped_datagrams": 0,
+          "forwarded_datagrams": 24
+        }
+      },
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 43527,
+        "target_host": "172.18.175.25",
+        "target_port": 37103,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "6bf06cc0-1e0e-4df7-830e-0adfead8ed01",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "startup_retries": []
+    }
+  ]
+}

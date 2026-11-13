@@ -1,0 +1,984 @@
+{
+  "started_utc": "2026-11-11T11:43:06.313644+00:00",
+  "environment": {
+    "os": "Windows-11-10.0.26200-SP0",
+    "python": "3.14.3"
+  },
+  "transport": "upstream Hysteria2 on loopback; no Mistgate panel or node agent",
+  "hysteria_build": {
+    "Version": "v2.12.3",
+    "BuildDate": "2026-09-16T03:45:59Z",
+    "BuildType": "release",
+    "Toolchain": "go1.26.8 linux/amd64",
+    "CommitHash": "e1366b173ccf5706e1e4630fe8aa654a4b574085",
+    "Platform": "windows",
+    "Architecture": "amd64",
+    "Libraries": "quic-go=v0.62.1-0.20260912175848-73339f7edbb9"
+  },
+  "hysteria_sha256": "31c0fb6a92beac7fc43bef6e8a31ce681eac29d78feef7a5884f2c797bfdba24",
+  "settings": {
+    "runs_per_scenario": 5,
+    "response_deadline_seconds": 10.0,
+    "prototype_path_timeout_seconds": 0.6,
+    "pre_frames": 5,
+    "post_frames": 5,
+    "between_frames_seconds": 0.05
+  },
+  "trials": [
+    {
+      "scenario": "mist_control",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "first_post_event_echo_ms": 30.981,
+      "application_echo_gap_ms": 31.025,
+      "error": null,
+      "route_before": {
+        "active_port": 59852,
+        "legs": [
+          {
+            "source_port": 59852,
+            "to_exit": 48,
+            "from_exit": 33
+          }
+        ]
+      },
+      "route_after": {
+        "active_port": 59852,
+        "legs": [
+          {
+            "source_port": 59852,
+            "to_exit": 71,
+            "from_exit": 47
+          }
+        ]
+      },
+      "route_change": null,
+      "client": {
+        "epoch": 1,
+        "upstream_acked": 10240,
+        "downstream_delivered": 10320,
+        "error": null,
+        "events": [
+          {
+            "event": "attempt",
+            "epoch": 1,
+            "elapsed_ms": 3.408
+          },
+          {
+            "event": "attached",
+            "epoch": 1,
+            "elapsed_ms": 7.617,
+            "upstream_acked": 0
+          },
+          {
+            "event": "app_closed",
+            "epoch": 1,
+            "elapsed_ms": 703.041
+          }
+        ]
+      },
+      "exit": {
+        "epoch": 1,
+        "attachments": [
+          1
+        ],
+        "up_bytes": 10240,
+        "down_acked": 10320,
+        "down_bytes": 10320,
+        "terminal_reason": "client_close"
+      },
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        }
+      ],
+      "run": 1
+    },
+    {
+      "scenario": "mist_entry_loss",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "first_post_event_echo_ms": 653.113,
+      "application_echo_gap_ms": 653.149,
+      "error": null,
+      "route_before": {
+        "active_port": 59859,
+        "legs": [
+          {
+            "source_port": 59859,
+            "to_exit": 47,
+            "from_exit": 35
+          }
+        ]
+      },
+      "route_after": {
+        "active_port": null,
+        "legs": [
+          {
+            "source_port": 59859,
+            "to_exit": 47,
+            "from_exit": 35
+          }
+        ]
+      },
+      "route_change": {
+        "before_port": 59859,
+        "after_port": null
+      },
+      "client": {
+        "epoch": 2,
+        "upstream_acked": 10240,
+        "downstream_delivered": 10320,
+        "error": null,
+        "events": [
+          {
+            "event": "attempt",
+            "epoch": 1,
+            "elapsed_ms": 0.501
+          },
+          {
+            "event": "attached",
+            "epoch": 1,
+            "elapsed_ms": 23.961,
+            "upstream_acked": 0
+          },
+          {
+            "event": "path_failed",
+            "epoch": 1,
+            "elapsed_ms": 970.808,
+            "reason": "TimeoutError"
+          },
+          {
+            "event": "attempt",
+            "epoch": 2,
+            "elapsed_ms": 970.983
+          },
+          {
+            "event": "attached",
+            "epoch": 2,
+            "elapsed_ms": 989.145,
+            "upstream_acked": 5120
+          },
+          {
+            "event": "app_closed",
+            "epoch": 2,
+            "elapsed_ms": 1329.574
+          }
+        ]
+      },
+      "exit": {
+        "epoch": 2,
+        "attachments": [
+          1,
+          2
+        ],
+        "up_bytes": 10240,
+        "down_acked": 10320,
+        "down_bytes": 10320,
+        "terminal_reason": "client_close"
+      },
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        }
+      ],
+      "run": 1
+    },
+    {
+      "scenario": "mist_control",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "first_post_event_echo_ms": 30.999,
+      "application_echo_gap_ms": 31.009,
+      "error": null,
+      "route_before": {
+        "active_port": 59866,
+        "legs": [
+          {
+            "source_port": 59866,
+            "to_exit": 43,
+            "from_exit": 32
+          }
+        ]
+      },
+      "route_after": {
+        "active_port": 59866,
+        "legs": [
+          {
+            "source_port": 59866,
+            "to_exit": 66,
+            "from_exit": 46
+          }
+        ]
+      },
+      "route_change": null,
+      "client": {
+        "epoch": 1,
+        "upstream_acked": 10240,
+        "downstream_delivered": 10320,
+        "error": null,
+        "events": [
+          {
+            "event": "attempt",
+            "epoch": 1,
+            "elapsed_ms": 0.51
+          },
+          {
+            "event": "attached",
+            "epoch": 1,
+            "elapsed_ms": 4.733,
+            "upstream_acked": 0
+          },
+          {
+            "event": "app_closed",
+            "epoch": 1,
+            "elapsed_ms": 654.623
+          }
+        ]
+      },
+      "exit": {
+        "epoch": 1,
+        "attachments": [
+          1
+        ],
+        "up_bytes": 10240,
+        "down_acked": 10320,
+        "down_bytes": 10320,
+        "terminal_reason": "client_close"
+      },
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        }
+      ],
+      "run": 2
+    },
+    {
+      "scenario": "mist_entry_loss",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "first_post_event_echo_ms": 617.441,
+      "application_echo_gap_ms": 617.454,
+      "error": null,
+      "route_before": {
+        "active_port": 59873,
+        "legs": [
+          {
+            "source_port": 59873,
+            "to_exit": 41,
+            "from_exit": 32
+          }
+        ]
+      },
+      "route_after": {
+        "active_port": null,
+        "legs": [
+          {
+            "source_port": 59873,
+            "to_exit": 41,
+            "from_exit": 32
+          }
+        ]
+      },
+      "route_change": {
+        "before_port": 59873,
+        "after_port": null
+      },
+      "client": {
+        "epoch": 2,
+        "upstream_acked": 10240,
+        "downstream_delivered": 10320,
+        "error": null,
+        "events": [
+          {
+            "event": "attempt",
+            "epoch": 1,
+            "elapsed_ms": 0.477
+          },
+          {
+            "event": "attached",
+            "epoch": 1,
+            "elapsed_ms": 17.842,
+            "upstream_acked": 0
+          },
+          {
+            "event": "path_failed",
+            "epoch": 1,
+            "elapsed_ms": 939.093,
+            "reason": "TimeoutError"
+          },
+          {
+            "event": "attempt",
+            "epoch": 2,
+            "elapsed_ms": 939.266
+          },
+          {
+            "event": "attached",
+            "epoch": 2,
+            "elapsed_ms": 943.322,
+            "upstream_acked": 5120
+          },
+          {
+            "event": "app_closed",
+            "epoch": 2,
+            "elapsed_ms": 1253.834
+          }
+        ]
+      },
+      "exit": {
+        "epoch": 2,
+        "attachments": [
+          1,
+          2
+        ],
+        "up_bytes": 10240,
+        "down_acked": 10320,
+        "down_bytes": 10320,
+        "terminal_reason": "client_close"
+      },
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        }
+      ],
+      "run": 2
+    },
+    {
+      "scenario": "mist_control",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "first_post_event_echo_ms": 30.717,
+      "application_echo_gap_ms": 30.731,
+      "error": null,
+      "route_before": {
+        "active_port": 59880,
+        "legs": [
+          {
+            "source_port": 59880,
+            "to_exit": 48,
+            "from_exit": 33
+          }
+        ]
+      },
+      "route_after": {
+        "active_port": 59880,
+        "legs": [
+          {
+            "source_port": 59880,
+            "to_exit": 71,
+            "from_exit": 47
+          }
+        ]
+      },
+      "route_change": null,
+      "client": {
+        "epoch": 1,
+        "upstream_acked": 10240,
+        "downstream_delivered": 10320,
+        "error": null,
+        "events": [
+          {
+            "event": "attempt",
+            "epoch": 1,
+            "elapsed_ms": 0.674
+          },
+          {
+            "event": "attached",
+            "epoch": 1,
+            "elapsed_ms": 27.452,
+            "upstream_acked": 0
+          },
+          {
+            "event": "app_closed",
+            "epoch": 1,
+            "elapsed_ms": 707.258
+          }
+        ]
+      },
+      "exit": {
+        "epoch": 1,
+        "attachments": [
+          1
+        ],
+        "up_bytes": 10240,
+        "down_acked": 10320,
+        "down_bytes": 10320,
+        "terminal_reason": "client_close"
+      },
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        }
+      ],
+      "run": 3
+    },
+    {
+      "scenario": "mist_entry_loss",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "first_post_event_echo_ms": 619.88,
+      "application_echo_gap_ms": 619.894,
+      "error": null,
+      "route_before": {
+        "active_port": 59887,
+        "legs": [
+          {
+            "source_port": 59887,
+            "to_exit": 46,
+            "from_exit": 33
+          }
+        ]
+      },
+      "route_after": {
+        "active_port": null,
+        "legs": [
+          {
+            "source_port": 59887,
+            "to_exit": 46,
+            "from_exit": 33
+          }
+        ]
+      },
+      "route_change": {
+        "before_port": 59887,
+        "after_port": null
+      },
+      "client": {
+        "epoch": 2,
+        "upstream_acked": 10240,
+        "downstream_delivered": 10320,
+        "error": null,
+        "events": [
+          {
+            "event": "attempt",
+            "epoch": 1,
+            "elapsed_ms": 0.838
+          },
+          {
+            "event": "attached",
+            "epoch": 1,
+            "elapsed_ms": 5.731,
+            "upstream_acked": 0
+          },
+          {
+            "event": "path_failed",
+            "epoch": 1,
+            "elapsed_ms": 974.368,
+            "reason": "TimeoutError"
+          },
+          {
+            "event": "attempt",
+            "epoch": 2,
+            "elapsed_ms": 974.535
+          },
+          {
+            "event": "attached",
+            "epoch": 2,
+            "elapsed_ms": 978.737,
+            "upstream_acked": 5120
+          },
+          {
+            "event": "app_closed",
+            "epoch": 2,
+            "elapsed_ms": 1286.441
+          }
+        ]
+      },
+      "exit": {
+        "epoch": 2,
+        "attachments": [
+          1,
+          2
+        ],
+        "up_bytes": 10240,
+        "down_acked": 10320,
+        "down_bytes": 10320,
+        "terminal_reason": "client_close"
+      },
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        }
+      ],
+      "run": 3
+    },
+    {
+      "scenario": "mist_control",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "first_post_event_echo_ms": 31.201,
+      "application_echo_gap_ms": 31.215,
+      "error": null,
+      "route_before": {
+        "active_port": 50875,
+        "legs": [
+          {
+            "source_port": 50875,
+            "to_exit": 49,
+            "from_exit": 34
+          }
+        ]
+      },
+      "route_after": {
+        "active_port": 50875,
+        "legs": [
+          {
+            "source_port": 50875,
+            "to_exit": 71,
+            "from_exit": 48
+          }
+        ]
+      },
+      "route_change": null,
+      "client": {
+        "epoch": 1,
+        "upstream_acked": 10240,
+        "downstream_delivered": 10320,
+        "error": null,
+        "events": [
+          {
+            "event": "attempt",
+            "epoch": 1,
+            "elapsed_ms": 0.517
+          },
+          {
+            "event": "attached",
+            "epoch": 1,
+            "elapsed_ms": 5.146,
+            "upstream_acked": 0
+          },
+          {
+            "event": "app_closed",
+            "epoch": 1,
+            "elapsed_ms": 684.992
+          }
+        ]
+      },
+      "exit": {
+        "epoch": 1,
+        "attachments": [
+          1
+        ],
+        "up_bytes": 10240,
+        "down_acked": 10320,
+        "down_bytes": 10320,
+        "terminal_reason": "client_close"
+      },
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        }
+      ],
+      "run": 4
+    },
+    {
+      "scenario": "mist_entry_loss",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "first_post_event_echo_ms": 609.669,
+      "application_echo_gap_ms": 609.69,
+      "error": null,
+      "route_before": {
+        "active_port": 50882,
+        "legs": [
+          {
+            "source_port": 50882,
+            "to_exit": 42,
+            "from_exit": 35
+          }
+        ]
+      },
+      "route_after": {
+        "active_port": null,
+        "legs": [
+          {
+            "source_port": 50882,
+            "to_exit": 42,
+            "from_exit": 35
+          }
+        ]
+      },
+      "route_change": {
+        "before_port": 50882,
+        "after_port": null
+      },
+      "client": {
+        "epoch": 2,
+        "upstream_acked": 10240,
+        "downstream_delivered": 10320,
+        "error": null,
+        "events": [
+          {
+            "event": "attempt",
+            "epoch": 1,
+            "elapsed_ms": 0.611
+          },
+          {
+            "event": "attached",
+            "epoch": 1,
+            "elapsed_ms": 4.772,
+            "upstream_acked": 0
+          },
+          {
+            "event": "path_failed",
+            "epoch": 1,
+            "elapsed_ms": 916.483,
+            "reason": "TimeoutError"
+          },
+          {
+            "event": "attempt",
+            "epoch": 2,
+            "elapsed_ms": 916.636
+          },
+          {
+            "event": "attached",
+            "epoch": 2,
+            "elapsed_ms": 920.759,
+            "upstream_acked": 5120
+          },
+          {
+            "event": "app_closed",
+            "epoch": 2,
+            "elapsed_ms": 1229.852
+          }
+        ]
+      },
+      "exit": {
+        "epoch": 2,
+        "attachments": [
+          1,
+          2
+        ],
+        "up_bytes": 10240,
+        "down_acked": 10320,
+        "down_bytes": 10320,
+        "terminal_reason": "client_close"
+      },
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        }
+      ],
+      "run": 4
+    },
+    {
+      "scenario": "mist_control",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "first_post_event_echo_ms": 31.344,
+      "application_echo_gap_ms": 31.361,
+      "error": null,
+      "route_before": {
+        "active_port": 50889,
+        "legs": [
+          {
+            "source_port": 50889,
+            "to_exit": 46,
+            "from_exit": 33
+          }
+        ]
+      },
+      "route_after": {
+        "active_port": 50889,
+        "legs": [
+          {
+            "source_port": 50889,
+            "to_exit": 69,
+            "from_exit": 48
+          }
+        ]
+      },
+      "route_change": null,
+      "client": {
+        "epoch": 1,
+        "upstream_acked": 10240,
+        "downstream_delivered": 10320,
+        "error": null,
+        "events": [
+          {
+            "event": "attempt",
+            "epoch": 1,
+            "elapsed_ms": 0.568
+          },
+          {
+            "event": "attached",
+            "epoch": 1,
+            "elapsed_ms": 5.324,
+            "upstream_acked": 0
+          },
+          {
+            "event": "app_closed",
+            "epoch": 1,
+            "elapsed_ms": 681.191
+          }
+        ]
+      },
+      "exit": {
+        "epoch": 1,
+        "attachments": [
+          1
+        ],
+        "up_bytes": 10240,
+        "down_acked": 10320,
+        "down_bytes": 10320,
+        "terminal_reason": "client_close"
+      },
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        }
+      ],
+      "run": 5
+    },
+    {
+      "scenario": "mist_entry_loss",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "first_post_event_echo_ms": 615.701,
+      "application_echo_gap_ms": 615.716,
+      "error": null,
+      "route_before": {
+        "active_port": 50896,
+        "legs": [
+          {
+            "source_port": 50896,
+            "to_exit": 43,
+            "from_exit": 31
+          }
+        ]
+      },
+      "route_after": {
+        "active_port": null,
+        "legs": [
+          {
+            "source_port": 50896,
+            "to_exit": 43,
+            "from_exit": 31
+          }
+        ]
+      },
+      "route_change": {
+        "before_port": 50896,
+        "after_port": null
+      },
+      "client": {
+        "epoch": 2,
+        "upstream_acked": 10240,
+        "downstream_delivered": 10320,
+        "error": null,
+        "events": [
+          {
+            "event": "attempt",
+            "epoch": 1,
+            "elapsed_ms": 0.499
+          },
+          {
+            "event": "attached",
+            "epoch": 1,
+            "elapsed_ms": 22.24,
+            "upstream_acked": 0
+          },
+          {
+            "event": "path_failed",
+            "epoch": 1,
+            "elapsed_ms": 928.478,
+            "reason": "TimeoutError"
+          },
+          {
+            "event": "attempt",
+            "epoch": 2,
+            "elapsed_ms": 928.634
+          },
+          {
+            "event": "attached",
+            "epoch": 2,
+            "elapsed_ms": 932.642,
+            "upstream_acked": 5120
+          },
+          {
+            "event": "app_closed",
+            "epoch": 2,
+            "elapsed_ms": 1248.962
+          }
+        ]
+      },
+      "exit": {
+        "epoch": 2,
+        "attachments": [
+          1,
+          2
+        ],
+        "up_bytes": 10240,
+        "down_acked": 10320,
+        "down_bytes": 10320,
+        "terminal_reason": "client_close"
+      },
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        }
+      ],
+      "run": 5
+    }
+  ]
+}

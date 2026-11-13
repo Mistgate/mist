@@ -1,0 +1,617 @@
+{
+  "started_utc": "2026-11-11T11:39:39.101704+00:00",
+  "environment": {
+    "os": "Windows-11-10.0.26200-SP0",
+    "python": "3.14.3"
+  },
+  "transport": "upstream Hysteria2 on loopback; no Mistgate panel or node agent",
+  "hysteria_build": {
+    "Version": "v2.12.3",
+    "BuildDate": "2026-09-16T03:45:59Z",
+    "BuildType": "release",
+    "Toolchain": "go1.26.8 linux/amd64",
+    "CommitHash": "e1366b173ccf5706e1e4630fe8aa654a4b574085",
+    "Platform": "windows",
+    "Architecture": "amd64",
+    "Libraries": "quic-go=v0.62.1-0.20260912175848-73339f7edbb9"
+  },
+  "hysteria_sha256": "31c0fb6a92beac7fc43bef6e8a31ce681eac29d78feef7a5884f2c797bfdba24",
+  "settings": {
+    "runs_per_scenario": 3,
+    "response_deadline_seconds": 10.0,
+    "prototype_path_timeout_seconds": 0.6,
+    "pre_frames": 5,
+    "post_frames": 5,
+    "between_frames_seconds": 0.05
+  },
+  "trials": [
+    {
+      "scenario": "control",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "first_post_event_echo_ms": 0.582,
+      "application_echo_gap_ms": 0.6,
+      "error": null,
+      "route_before": {
+        "active_port": 56345,
+        "legs": [
+          {
+            "source_port": 56345,
+            "to_exit": 27,
+            "from_exit": 20
+          }
+        ]
+      },
+      "route_after": {
+        "active_port": 56345,
+        "legs": [
+          {
+            "source_port": 56345,
+            "to_exit": 36,
+            "from_exit": 25
+          }
+        ]
+      },
+      "route_change": null,
+      "witness_origin_id": 2,
+      "witness_before_and_after_ok": true,
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        },
+        {
+          "connection_id": 2,
+          "count": 2,
+          "first_seq": 0,
+          "last_seq": 1,
+          "contiguous": true
+        }
+      ],
+      "run": 1
+    },
+    {
+      "scenario": "entry_loss",
+      "outcome": "deadline",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "first_post_event_echo_ms": null,
+      "application_echo_gap_ms": null,
+      "error": {
+        "sequence": 5,
+        "kind": "TimeoutError",
+        "detail": "timed out",
+        "elapsed_ms": 10004.722
+      },
+      "route_before": {
+        "active_port": 56355,
+        "legs": [
+          {
+            "source_port": 56355,
+            "to_exit": 31,
+            "from_exit": 21
+          }
+        ]
+      },
+      "route_after": {
+        "active_port": null,
+        "legs": [
+          {
+            "source_port": 56355,
+            "to_exit": 31,
+            "from_exit": 21
+          }
+        ]
+      },
+      "route_change": {
+        "before_port": 56355,
+        "after_port": null
+      },
+      "witness_origin_id": 2,
+      "witness_before_and_after_ok": true,
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "count": 5,
+          "first_seq": 0,
+          "last_seq": 4,
+          "contiguous": true
+        },
+        {
+          "connection_id": 2,
+          "count": 2,
+          "first_seq": 0,
+          "last_seq": 1,
+          "contiguous": true
+        }
+      ],
+      "run": 1
+    },
+    {
+      "scenario": "nat_rebinding",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "first_post_event_echo_ms": 0.643,
+      "application_echo_gap_ms": 0.659,
+      "error": null,
+      "route_before": {
+        "active_port": 62391,
+        "legs": [
+          {
+            "source_port": 62391,
+            "to_exit": 26,
+            "from_exit": 19
+          },
+          {
+            "source_port": 62392,
+            "to_exit": 0,
+            "from_exit": 0
+          }
+        ]
+      },
+      "route_after": {
+        "active_port": 62392,
+        "legs": [
+          {
+            "source_port": 62391,
+            "to_exit": 26,
+            "from_exit": 19
+          },
+          {
+            "source_port": 62392,
+            "to_exit": 9,
+            "from_exit": 5
+          }
+        ]
+      },
+      "route_change": {
+        "before_port": 62391,
+        "after_port": 62392
+      },
+      "witness_origin_id": 2,
+      "witness_before_and_after_ok": true,
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        },
+        {
+          "connection_id": 2,
+          "count": 2,
+          "first_seq": 0,
+          "last_seq": 1,
+          "contiguous": true
+        }
+      ],
+      "run": 1
+    },
+    {
+      "scenario": "control",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "first_post_event_echo_ms": 0.612,
+      "application_echo_gap_ms": 0.624,
+      "error": null,
+      "route_before": {
+        "active_port": 62399,
+        "legs": [
+          {
+            "source_port": 62399,
+            "to_exit": 28,
+            "from_exit": 19
+          }
+        ]
+      },
+      "route_after": {
+        "active_port": 62399,
+        "legs": [
+          {
+            "source_port": 62399,
+            "to_exit": 37,
+            "from_exit": 24
+          }
+        ]
+      },
+      "route_change": null,
+      "witness_origin_id": 2,
+      "witness_before_and_after_ok": true,
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        },
+        {
+          "connection_id": 2,
+          "count": 2,
+          "first_seq": 0,
+          "last_seq": 1,
+          "contiguous": true
+        }
+      ],
+      "run": 2
+    },
+    {
+      "scenario": "entry_loss",
+      "outcome": "deadline",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "first_post_event_echo_ms": null,
+      "application_echo_gap_ms": null,
+      "error": {
+        "sequence": 5,
+        "kind": "TimeoutError",
+        "detail": "timed out",
+        "elapsed_ms": 10000.986
+      },
+      "route_before": {
+        "active_port": 62406,
+        "legs": [
+          {
+            "source_port": 62406,
+            "to_exit": 28,
+            "from_exit": 19
+          }
+        ]
+      },
+      "route_after": {
+        "active_port": null,
+        "legs": [
+          {
+            "source_port": 62406,
+            "to_exit": 28,
+            "from_exit": 19
+          }
+        ]
+      },
+      "route_change": {
+        "before_port": 62406,
+        "after_port": null
+      },
+      "witness_origin_id": 2,
+      "witness_before_and_after_ok": true,
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "count": 5,
+          "first_seq": 0,
+          "last_seq": 4,
+          "contiguous": true
+        },
+        {
+          "connection_id": 2,
+          "count": 2,
+          "first_seq": 0,
+          "last_seq": 1,
+          "contiguous": true
+        }
+      ],
+      "run": 2
+    },
+    {
+      "scenario": "nat_rebinding",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "first_post_event_echo_ms": 0.682,
+      "application_echo_gap_ms": 0.698,
+      "error": null,
+      "route_before": {
+        "active_port": 51695,
+        "legs": [
+          {
+            "source_port": 51695,
+            "to_exit": 26,
+            "from_exit": 19
+          },
+          {
+            "source_port": 51696,
+            "to_exit": 0,
+            "from_exit": 0
+          }
+        ]
+      },
+      "route_after": {
+        "active_port": 51696,
+        "legs": [
+          {
+            "source_port": 51695,
+            "to_exit": 26,
+            "from_exit": 19
+          },
+          {
+            "source_port": 51696,
+            "to_exit": 9,
+            "from_exit": 5
+          }
+        ]
+      },
+      "route_change": {
+        "before_port": 51695,
+        "after_port": 51696
+      },
+      "witness_origin_id": 2,
+      "witness_before_and_after_ok": true,
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        },
+        {
+          "connection_id": 2,
+          "count": 2,
+          "first_seq": 0,
+          "last_seq": 1,
+          "contiguous": true
+        }
+      ],
+      "run": 2
+    },
+    {
+      "scenario": "control",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "first_post_event_echo_ms": 0.571,
+      "application_echo_gap_ms": 0.587,
+      "error": null,
+      "route_before": {
+        "active_port": 51703,
+        "legs": [
+          {
+            "source_port": 51703,
+            "to_exit": 28,
+            "from_exit": 22
+          }
+        ]
+      },
+      "route_after": {
+        "active_port": 51703,
+        "legs": [
+          {
+            "source_port": 51703,
+            "to_exit": 37,
+            "from_exit": 27
+          }
+        ]
+      },
+      "route_change": null,
+      "witness_origin_id": 2,
+      "witness_before_and_after_ok": true,
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        },
+        {
+          "connection_id": 2,
+          "count": 2,
+          "first_seq": 0,
+          "last_seq": 1,
+          "contiguous": true
+        }
+      ],
+      "run": 3
+    },
+    {
+      "scenario": "entry_loss",
+      "outcome": "deadline",
+      "main_origin_id": 2,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "first_post_event_echo_ms": null,
+      "application_echo_gap_ms": null,
+      "error": {
+        "sequence": 5,
+        "kind": "TimeoutError",
+        "detail": "timed out",
+        "elapsed_ms": 10015.49
+      },
+      "route_before": {
+        "active_port": 53187,
+        "legs": [
+          {
+            "source_port": 53187,
+            "to_exit": 25,
+            "from_exit": 19
+          }
+        ]
+      },
+      "route_after": {
+        "active_port": null,
+        "legs": [
+          {
+            "source_port": 53187,
+            "to_exit": 25,
+            "from_exit": 19
+          }
+        ]
+      },
+      "route_change": {
+        "before_port": 53187,
+        "after_port": null
+      },
+      "witness_origin_id": 1,
+      "witness_before_and_after_ok": true,
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "count": 2,
+          "first_seq": 0,
+          "last_seq": 1,
+          "contiguous": true
+        },
+        {
+          "connection_id": 2,
+          "count": 5,
+          "first_seq": 0,
+          "last_seq": 4,
+          "contiguous": true
+        }
+      ],
+      "run": 3
+    },
+    {
+      "scenario": "nat_rebinding",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "first_post_event_echo_ms": 0.682,
+      "application_echo_gap_ms": 0.693,
+      "error": null,
+      "route_before": {
+        "active_port": 54491,
+        "legs": [
+          {
+            "source_port": 54491,
+            "to_exit": 28,
+            "from_exit": 21
+          },
+          {
+            "source_port": 54492,
+            "to_exit": 0,
+            "from_exit": 0
+          }
+        ]
+      },
+      "route_after": {
+        "active_port": 54492,
+        "legs": [
+          {
+            "source_port": 54491,
+            "to_exit": 28,
+            "from_exit": 21
+          },
+          {
+            "source_port": 54492,
+            "to_exit": 9,
+            "from_exit": 5
+          }
+        ]
+      },
+      "route_change": {
+        "before_port": 54491,
+        "after_port": 54492
+      },
+      "witness_origin_id": 2,
+      "witness_before_and_after_ok": true,
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        },
+        {
+          "connection_id": 2,
+          "count": 2,
+          "first_seq": 0,
+          "last_seq": 1,
+          "contiguous": true
+        }
+      ],
+      "run": 3
+    }
+  ]
+}

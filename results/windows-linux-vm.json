@@ -1,0 +1,2979 @@
+{
+  "started_utc": "2026-11-11T12:03:17.402005+00:00",
+  "host": {
+    "os": "Windows-11-10.0.26200-SP0",
+    "python": "3.14.3",
+    "hysteria_sha256": "31c0fb6a92beac7fc43bef6e8a31ce681eac29d78feef7a5884f2c797bfdba24"
+  },
+  "topology": "Windows client and Hysteria ingress A; Hysteria ingress B, fixed mist exit and TCP origin in a separate WSL2 Linux kernel",
+  "settings": {
+    "runs": 5,
+    "path_timeout": 0.6,
+    "deadline": 10.0,
+    "pre_frames": 5,
+    "post_frames": 5,
+    "between_frames_seconds": 0.05
+  },
+  "trials": [
+    {
+      "scenario": "control",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "echo_rtt_ms_by_sequence": [
+        0.883,
+        0.689,
+        1.065,
+        0.794,
+        0.737,
+        0.7,
+        0.997,
+        0.769,
+        0.708,
+        0.765
+      ],
+      "first_post_event_echo_ms": 0.702,
+      "application_echo_gap_ms": 0.726,
+      "error": null,
+      "route_before": {
+        "active_port": 58671,
+        "legs": [
+          {
+            "source_port": 58671,
+            "to_exit": 27,
+            "from_exit": 19
+          }
+        ]
+      },
+      "route_after": {
+        "active_port": 58671,
+        "legs": [
+          {
+            "source_port": 58671,
+            "to_exit": 36,
+            "from_exit": 24
+          }
+        ]
+      },
+      "route_change": null,
+      "b_before": {
+        "active_port": 58675,
+        "legs": [
+          {
+            "source_port": 58675,
+            "to_exit": 19,
+            "from_exit": 14
+          }
+        ]
+      },
+      "b_after": {
+        "active_port": 58675,
+        "legs": [
+          {
+            "source_port": 58675,
+            "to_exit": 19,
+            "from_exit": 14
+          }
+        ]
+      },
+      "witness_origin_id": 2,
+      "witness_before_and_after_ok": true,
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "peer_ip": "172.18.160.1",
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        },
+        {
+          "connection_id": 2,
+          "peer_ip": "172.18.175.25",
+          "count": 2,
+          "first_seq": 0,
+          "last_seq": 1,
+          "contiguous": true
+        }
+      ],
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 34764,
+        "target_host": "172.18.175.25",
+        "target_port": 38177,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "8b9942da-e343-4d40-88da-a791171c03a5",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "exit": null,
+      "startup_retries": [],
+      "ingress_a": {
+        "os": "Windows",
+        "udp": [
+          "127.0.0.1",
+          58668
+        ]
+      },
+      "ingress_b": {
+        "os": "Linux",
+        "udp": [
+          "172.18.175.25",
+          34764
+        ]
+      },
+      "run": 1
+    },
+    {
+      "scenario": "entry_loss",
+      "outcome": "deadline",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "echo_rtt_ms_by_sequence": [
+        0.78,
+        0.963,
+        0.802,
+        0.736,
+        0.761
+      ],
+      "first_post_event_echo_ms": null,
+      "application_echo_gap_ms": null,
+      "error": {
+        "sequence": 5,
+        "kind": "TimeoutError",
+        "detail": "timed out",
+        "elapsed_ms": 10002.157
+      },
+      "route_before": {
+        "active_port": 58680,
+        "legs": [
+          {
+            "source_port": 58680,
+            "to_exit": 26,
+            "from_exit": 19
+          }
+        ]
+      },
+      "route_after": {
+        "active_port": null,
+        "legs": [
+          {
+            "source_port": 58680,
+            "to_exit": 26,
+            "from_exit": 19
+          }
+        ]
+      },
+      "route_change": {
+        "before_port": 58680,
+        "after_port": null
+      },
+      "b_before": {
+        "active_port": 58684,
+        "legs": [
+          {
+            "source_port": 58684,
+            "to_exit": 20,
+            "from_exit": 15
+          }
+        ]
+      },
+      "b_after": {
+        "active_port": 58684,
+        "legs": [
+          {
+            "source_port": 58684,
+            "to_exit": 21,
+            "from_exit": 16
+          }
+        ]
+      },
+      "witness_origin_id": 2,
+      "witness_before_and_after_ok": true,
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "peer_ip": "172.18.160.1",
+          "count": 5,
+          "first_seq": 0,
+          "last_seq": 4,
+          "contiguous": true
+        },
+        {
+          "connection_id": 2,
+          "peer_ip": "172.18.175.25",
+          "count": 2,
+          "first_seq": 0,
+          "last_seq": 1,
+          "contiguous": true
+        }
+      ],
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 54191,
+        "target_host": "172.18.175.25",
+        "target_port": 45471,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "8b9942da-e343-4d40-88da-a791171c03a5",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "exit": null,
+      "startup_retries": [],
+      "ingress_a": {
+        "os": "Windows",
+        "udp": [
+          "127.0.0.1",
+          58677
+        ]
+      },
+      "ingress_b": {
+        "os": "Linux",
+        "udp": [
+          "172.18.175.25",
+          54191
+        ]
+      },
+      "run": 1
+    },
+    {
+      "scenario": "mist_control",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "echo_rtt_ms_by_sequence": [
+        25.764,
+        1.958,
+        2.281,
+        2.2,
+        2.037,
+        2.838,
+        2.046,
+        2.19,
+        2.149,
+        1.715
+      ],
+      "first_post_event_echo_ms": 2.84,
+      "application_echo_gap_ms": 2.883,
+      "error": null,
+      "route_before": {
+        "active_port": 52916,
+        "legs": [
+          {
+            "source_port": 52916,
+            "to_exit": 47,
+            "from_exit": 38
+          }
+        ]
+      },
+      "route_after": {
+        "active_port": 52916,
+        "legs": [
+          {
+            "source_port": 52916,
+            "to_exit": 71,
+            "from_exit": 58
+          }
+        ]
+      },
+      "route_change": null,
+      "b_before": {
+        "active_port": 52920,
+        "legs": [
+          {
+            "source_port": 52920,
+            "to_exit": 14,
+            "from_exit": 7
+          }
+        ]
+      },
+      "b_after": {
+        "active_port": 52920,
+        "legs": [
+          {
+            "source_port": 52920,
+            "to_exit": 14,
+            "from_exit": 7
+          }
+        ]
+      },
+      "client": {
+        "epoch": 1,
+        "upstream_acked": 10240,
+        "downstream_delivered": 10320,
+        "error": null,
+        "events": [
+          {
+            "event": "attempt",
+            "epoch": 1,
+            "elapsed_ms": 0.75
+          },
+          {
+            "event": "attached",
+            "epoch": 1,
+            "elapsed_ms": 24.232,
+            "upstream_acked": 0
+          },
+          {
+            "event": "app_closed",
+            "epoch": 1,
+            "elapsed_ms": 449.784
+          }
+        ]
+      },
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "peer_ip": "127.0.0.1",
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        }
+      ],
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 49779,
+        "target_host": "172.18.175.25",
+        "target_port": 46185,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "8b9942da-e343-4d40-88da-a791171c03a5",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "exit": {
+        "epoch": 1,
+        "attachments": [
+          1
+        ],
+        "attach_sources": [
+          "172.18.160.1"
+        ],
+        "up_bytes": 10240,
+        "down_acked": 10320,
+        "down_bytes": 10320,
+        "terminal_reason": "client_close"
+      },
+      "startup_retries": [],
+      "ingress_a": {
+        "os": "Windows",
+        "udp": [
+          "127.0.0.1",
+          52913
+        ]
+      },
+      "ingress_b": {
+        "os": "Linux",
+        "udp": [
+          "172.18.175.25",
+          49779
+        ]
+      },
+      "run": 1
+    },
+    {
+      "scenario": "mist_entry_loss",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "echo_rtt_ms_by_sequence": [
+        19.797,
+        2.054,
+        2.214,
+        1.911,
+        2.382,
+        621.936,
+        2.291,
+        2.061,
+        2.176,
+        1.84
+      ],
+      "first_post_event_echo_ms": 621.951,
+      "application_echo_gap_ms": 621.993,
+      "error": null,
+      "route_before": {
+        "active_port": 51944,
+        "legs": [
+          {
+            "source_port": 51944,
+            "to_exit": 47,
+            "from_exit": 41
+          }
+        ]
+      },
+      "route_after": {
+        "active_port": null,
+        "legs": [
+          {
+            "source_port": 51944,
+            "to_exit": 47,
+            "from_exit": 41
+          }
+        ]
+      },
+      "route_change": {
+        "before_port": 51944,
+        "after_port": null
+      },
+      "b_before": {
+        "active_port": 51948,
+        "legs": [
+          {
+            "source_port": 51948,
+            "to_exit": 14,
+            "from_exit": 7
+          }
+        ]
+      },
+      "b_after": {
+        "active_port": 51948,
+        "legs": [
+          {
+            "source_port": 51948,
+            "to_exit": 46,
+            "from_exit": 37
+          }
+        ]
+      },
+      "client": {
+        "epoch": 2,
+        "upstream_acked": 10240,
+        "downstream_delivered": 10320,
+        "error": null,
+        "events": [
+          {
+            "event": "attempt",
+            "epoch": 1,
+            "elapsed_ms": 0.531
+          },
+          {
+            "event": "attached",
+            "epoch": 1,
+            "elapsed_ms": 18.006,
+            "upstream_acked": 0
+          },
+          {
+            "event": "path_failed",
+            "epoch": 1,
+            "elapsed_ms": 833.185,
+            "reason": "TimeoutError"
+          },
+          {
+            "event": "attempt",
+            "epoch": 2,
+            "elapsed_ms": 833.347
+          },
+          {
+            "event": "attached",
+            "epoch": 2,
+            "elapsed_ms": 849.605,
+            "upstream_acked": 5120
+          },
+          {
+            "event": "app_closed",
+            "epoch": 2,
+            "elapsed_ms": 1062.165
+          }
+        ]
+      },
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "peer_ip": "127.0.0.1",
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        }
+      ],
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 32823,
+        "target_host": "172.18.175.25",
+        "target_port": 40525,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "8b9942da-e343-4d40-88da-a791171c03a5",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "exit": {
+        "epoch": 2,
+        "attachments": [
+          1,
+          2
+        ],
+        "attach_sources": [
+          "172.18.160.1",
+          "172.18.175.25"
+        ],
+        "up_bytes": 10240,
+        "down_acked": 10320,
+        "down_bytes": 10320,
+        "terminal_reason": "client_close"
+      },
+      "startup_retries": [],
+      "ingress_a": {
+        "os": "Windows",
+        "udp": [
+          "127.0.0.1",
+          51941
+        ]
+      },
+      "ingress_b": {
+        "os": "Linux",
+        "udp": [
+          "172.18.175.25",
+          32823
+        ]
+      },
+      "run": 1
+    },
+    {
+      "scenario": "control",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "echo_rtt_ms_by_sequence": [
+        0.816,
+        0.765,
+        1.031,
+        0.815,
+        0.731,
+        0.68,
+        0.846,
+        0.992,
+        0.73,
+        0.781
+      ],
+      "first_post_event_echo_ms": 0.681,
+      "application_echo_gap_ms": 0.702,
+      "error": null,
+      "route_before": {
+        "active_port": 51953,
+        "legs": [
+          {
+            "source_port": 51953,
+            "to_exit": 26,
+            "from_exit": 19
+          }
+        ]
+      },
+      "route_after": {
+        "active_port": 51953,
+        "legs": [
+          {
+            "source_port": 51953,
+            "to_exit": 35,
+            "from_exit": 24
+          }
+        ]
+      },
+      "route_change": null,
+      "b_before": {
+        "active_port": 51957,
+        "legs": [
+          {
+            "source_port": 51957,
+            "to_exit": 19,
+            "from_exit": 14
+          }
+        ]
+      },
+      "b_after": {
+        "active_port": 51957,
+        "legs": [
+          {
+            "source_port": 51957,
+            "to_exit": 19,
+            "from_exit": 14
+          }
+        ]
+      },
+      "witness_origin_id": 2,
+      "witness_before_and_after_ok": true,
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "peer_ip": "172.18.160.1",
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        },
+        {
+          "connection_id": 2,
+          "peer_ip": "172.18.175.25",
+          "count": 2,
+          "first_seq": 0,
+          "last_seq": 1,
+          "contiguous": true
+        }
+      ],
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 56290,
+        "target_host": "172.18.175.25",
+        "target_port": 49225,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "8b9942da-e343-4d40-88da-a791171c03a5",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "exit": null,
+      "startup_retries": [],
+      "ingress_a": {
+        "os": "Windows",
+        "udp": [
+          "127.0.0.1",
+          51950
+        ]
+      },
+      "ingress_b": {
+        "os": "Linux",
+        "udp": [
+          "172.18.175.25",
+          56290
+        ]
+      },
+      "run": 2
+    },
+    {
+      "scenario": "entry_loss",
+      "outcome": "deadline",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "echo_rtt_ms_by_sequence": [
+        0.746,
+        0.827,
+        1.086,
+        0.75,
+        0.769
+      ],
+      "first_post_event_echo_ms": null,
+      "application_echo_gap_ms": null,
+      "error": {
+        "sequence": 5,
+        "kind": "TimeoutError",
+        "detail": "timed out",
+        "elapsed_ms": 10002.728
+      },
+      "route_before": {
+        "active_port": 51962,
+        "legs": [
+          {
+            "source_port": 51962,
+            "to_exit": 30,
+            "from_exit": 22
+          }
+        ]
+      },
+      "route_after": {
+        "active_port": null,
+        "legs": [
+          {
+            "source_port": 51962,
+            "to_exit": 30,
+            "from_exit": 22
+          }
+        ]
+      },
+      "route_change": {
+        "before_port": 51962,
+        "after_port": null
+      },
+      "b_before": {
+        "active_port": 51966,
+        "legs": [
+          {
+            "source_port": 51966,
+            "to_exit": 15,
+            "from_exit": 11
+          }
+        ]
+      },
+      "b_after": {
+        "active_port": 51966,
+        "legs": [
+          {
+            "source_port": 51966,
+            "to_exit": 20,
+            "from_exit": 15
+          }
+        ]
+      },
+      "witness_origin_id": 2,
+      "witness_before_and_after_ok": true,
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "peer_ip": "172.18.160.1",
+          "count": 5,
+          "first_seq": 0,
+          "last_seq": 4,
+          "contiguous": true
+        },
+        {
+          "connection_id": 2,
+          "peer_ip": "172.18.175.25",
+          "count": 2,
+          "first_seq": 0,
+          "last_seq": 1,
+          "contiguous": true
+        }
+      ],
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 40758,
+        "target_host": "172.18.175.25",
+        "target_port": 56809,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "8b9942da-e343-4d40-88da-a791171c03a5",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "exit": null,
+      "startup_retries": [],
+      "ingress_a": {
+        "os": "Windows",
+        "udp": [
+          "127.0.0.1",
+          51959
+        ]
+      },
+      "ingress_b": {
+        "os": "Linux",
+        "udp": [
+          "172.18.175.25",
+          40758
+        ]
+      },
+      "run": 2
+    },
+    {
+      "scenario": "mist_control",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "echo_rtt_ms_by_sequence": [
+        2.268,
+        2.374,
+        1.945,
+        2.255,
+        1.931,
+        2.783,
+        2.084,
+        1.888,
+        2.199,
+        1.81
+      ],
+      "first_post_event_echo_ms": 2.784,
+      "application_echo_gap_ms": 2.82,
+      "error": null,
+      "route_before": {
+        "active_port": 58623,
+        "legs": [
+          {
+            "source_port": 58623,
+            "to_exit": 45,
+            "from_exit": 37
+          }
+        ]
+      },
+      "route_after": {
+        "active_port": 58623,
+        "legs": [
+          {
+            "source_port": 58623,
+            "to_exit": 69,
+            "from_exit": 57
+          }
+        ]
+      },
+      "route_change": null,
+      "b_before": {
+        "active_port": 58627,
+        "legs": [
+          {
+            "source_port": 58627,
+            "to_exit": 19,
+            "from_exit": 15
+          }
+        ]
+      },
+      "b_after": {
+        "active_port": 58627,
+        "legs": [
+          {
+            "source_port": 58627,
+            "to_exit": 19,
+            "from_exit": 15
+          }
+        ]
+      },
+      "client": {
+        "epoch": 1,
+        "upstream_acked": 10240,
+        "downstream_delivered": 10320,
+        "error": null,
+        "events": [
+          {
+            "event": "attempt",
+            "epoch": 1,
+            "elapsed_ms": 0.592
+          },
+          {
+            "event": "attached",
+            "epoch": 1,
+            "elapsed_ms": 8.646,
+            "upstream_acked": 0
+          },
+          {
+            "event": "app_closed",
+            "epoch": 1,
+            "elapsed_ms": 441.479
+          }
+        ]
+      },
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "peer_ip": "127.0.0.1",
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        }
+      ],
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 34660,
+        "target_host": "172.18.175.25",
+        "target_port": 42803,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "8b9942da-e343-4d40-88da-a791171c03a5",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "exit": {
+        "epoch": 1,
+        "attachments": [
+          1
+        ],
+        "attach_sources": [
+          "172.18.160.1"
+        ],
+        "up_bytes": 10240,
+        "down_acked": 10320,
+        "down_bytes": 10320,
+        "terminal_reason": "client_close"
+      },
+      "startup_retries": [],
+      "ingress_a": {
+        "os": "Windows",
+        "udp": [
+          "127.0.0.1",
+          58620
+        ]
+      },
+      "ingress_b": {
+        "os": "Linux",
+        "udp": [
+          "172.18.175.25",
+          34660
+        ]
+      },
+      "run": 2
+    },
+    {
+      "scenario": "mist_entry_loss",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "echo_rtt_ms_by_sequence": [
+        9.238,
+        1.963,
+        2.077,
+        2.123,
+        2.184,
+        609.799,
+        2.458,
+        1.998,
+        2.237,
+        1.974
+      ],
+      "first_post_event_echo_ms": 609.81,
+      "application_echo_gap_ms": 609.856,
+      "error": null,
+      "route_before": {
+        "active_port": 57370,
+        "legs": [
+          {
+            "source_port": 57370,
+            "to_exit": 44,
+            "from_exit": 38
+          }
+        ]
+      },
+      "route_after": {
+        "active_port": null,
+        "legs": [
+          {
+            "source_port": 57370,
+            "to_exit": 44,
+            "from_exit": 38
+          }
+        ]
+      },
+      "route_change": {
+        "before_port": 57370,
+        "after_port": null
+      },
+      "b_before": {
+        "active_port": 57374,
+        "legs": [
+          {
+            "source_port": 57374,
+            "to_exit": 14,
+            "from_exit": 7
+          }
+        ]
+      },
+      "b_after": {
+        "active_port": 57374,
+        "legs": [
+          {
+            "source_port": 57374,
+            "to_exit": 44,
+            "from_exit": 35
+          }
+        ]
+      },
+      "client": {
+        "epoch": 2,
+        "upstream_acked": 10240,
+        "downstream_delivered": 10320,
+        "error": null,
+        "events": [
+          {
+            "event": "attempt",
+            "epoch": 1,
+            "elapsed_ms": 0.649
+          },
+          {
+            "event": "attached",
+            "epoch": 1,
+            "elapsed_ms": 7.945,
+            "upstream_acked": 0
+          },
+          {
+            "event": "path_failed",
+            "epoch": 1,
+            "elapsed_ms": 822.252,
+            "reason": "TimeoutError"
+          },
+          {
+            "event": "attempt",
+            "epoch": 2,
+            "elapsed_ms": 822.434
+          },
+          {
+            "event": "attached",
+            "epoch": 2,
+            "elapsed_ms": 827.507,
+            "upstream_acked": 5120
+          },
+          {
+            "event": "app_closed",
+            "epoch": 2,
+            "elapsed_ms": 1040.01
+          }
+        ]
+      },
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "peer_ip": "127.0.0.1",
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        }
+      ],
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 35479,
+        "target_host": "172.18.175.25",
+        "target_port": 40271,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "8b9942da-e343-4d40-88da-a791171c03a5",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "exit": {
+        "epoch": 2,
+        "attachments": [
+          1,
+          2
+        ],
+        "attach_sources": [
+          "172.18.160.1",
+          "172.18.175.25"
+        ],
+        "up_bytes": 10240,
+        "down_acked": 10320,
+        "down_bytes": 10320,
+        "terminal_reason": "client_close"
+      },
+      "startup_retries": [],
+      "ingress_a": {
+        "os": "Windows",
+        "udp": [
+          "127.0.0.1",
+          58629
+        ]
+      },
+      "ingress_b": {
+        "os": "Linux",
+        "udp": [
+          "172.18.175.25",
+          35479
+        ]
+      },
+      "run": 2
+    },
+    {
+      "scenario": "control",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "echo_rtt_ms_by_sequence": [
+        0.832,
+        0.851,
+        0.999,
+        0.805,
+        0.725,
+        0.702,
+        0.83,
+        0.944,
+        0.736,
+        0.762
+      ],
+      "first_post_event_echo_ms": 0.704,
+      "application_echo_gap_ms": 0.725,
+      "error": null,
+      "route_before": {
+        "active_port": 57379,
+        "legs": [
+          {
+            "source_port": 57379,
+            "to_exit": 27,
+            "from_exit": 19
+          }
+        ]
+      },
+      "route_after": {
+        "active_port": 57379,
+        "legs": [
+          {
+            "source_port": 57379,
+            "to_exit": 36,
+            "from_exit": 24
+          }
+        ]
+      },
+      "route_change": null,
+      "b_before": {
+        "active_port": 57383,
+        "legs": [
+          {
+            "source_port": 57383,
+            "to_exit": 14,
+            "from_exit": 11
+          }
+        ]
+      },
+      "b_after": {
+        "active_port": 57383,
+        "legs": [
+          {
+            "source_port": 57383,
+            "to_exit": 14,
+            "from_exit": 11
+          }
+        ]
+      },
+      "witness_origin_id": 2,
+      "witness_before_and_after_ok": true,
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "peer_ip": "172.18.160.1",
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        },
+        {
+          "connection_id": 2,
+          "peer_ip": "172.18.175.25",
+          "count": 2,
+          "first_seq": 0,
+          "last_seq": 1,
+          "contiguous": true
+        }
+      ],
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 37515,
+        "target_host": "172.18.175.25",
+        "target_port": 36999,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "8b9942da-e343-4d40-88da-a791171c03a5",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "exit": null,
+      "startup_retries": [],
+      "ingress_a": {
+        "os": "Windows",
+        "udp": [
+          "127.0.0.1",
+          57376
+        ]
+      },
+      "ingress_b": {
+        "os": "Linux",
+        "udp": [
+          "172.18.175.25",
+          37515
+        ]
+      },
+      "run": 3
+    },
+    {
+      "scenario": "entry_loss",
+      "outcome": "deadline",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "echo_rtt_ms_by_sequence": [
+        0.694,
+        1.086,
+        0.851,
+        0.808,
+        1.035
+      ],
+      "first_post_event_echo_ms": null,
+      "application_echo_gap_ms": null,
+      "error": {
+        "sequence": 5,
+        "kind": "TimeoutError",
+        "detail": "timed out",
+        "elapsed_ms": 10001.544
+      },
+      "route_before": {
+        "active_port": 57388,
+        "legs": [
+          {
+            "source_port": 57388,
+            "to_exit": 27,
+            "from_exit": 21
+          }
+        ]
+      },
+      "route_after": {
+        "active_port": null,
+        "legs": [
+          {
+            "source_port": 57388,
+            "to_exit": 27,
+            "from_exit": 21
+          }
+        ]
+      },
+      "route_change": {
+        "before_port": 57388,
+        "after_port": null
+      },
+      "b_before": {
+        "active_port": 57392,
+        "legs": [
+          {
+            "source_port": 57392,
+            "to_exit": 20,
+            "from_exit": 15
+          }
+        ]
+      },
+      "b_after": {
+        "active_port": 57392,
+        "legs": [
+          {
+            "source_port": 57392,
+            "to_exit": 21,
+            "from_exit": 16
+          }
+        ]
+      },
+      "witness_origin_id": 2,
+      "witness_before_and_after_ok": true,
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "peer_ip": "172.18.160.1",
+          "count": 5,
+          "first_seq": 0,
+          "last_seq": 4,
+          "contiguous": true
+        },
+        {
+          "connection_id": 2,
+          "peer_ip": "172.18.175.25",
+          "count": 2,
+          "first_seq": 0,
+          "last_seq": 1,
+          "contiguous": true
+        }
+      ],
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 53017,
+        "target_host": "172.18.175.25",
+        "target_port": 43233,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "8b9942da-e343-4d40-88da-a791171c03a5",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "exit": null,
+      "startup_retries": [],
+      "ingress_a": {
+        "os": "Windows",
+        "udp": [
+          "127.0.0.1",
+          57385
+        ]
+      },
+      "ingress_b": {
+        "os": "Linux",
+        "udp": [
+          "172.18.175.25",
+          53017
+        ]
+      },
+      "run": 3
+    },
+    {
+      "scenario": "mist_control",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "echo_rtt_ms_by_sequence": [
+        8.438,
+        2.013,
+        2.166,
+        2.051,
+        2.398,
+        2.5,
+        2.059,
+        2.05,
+        1.832,
+        2.053
+      ],
+      "first_post_event_echo_ms": 2.502,
+      "application_echo_gap_ms": 2.546,
+      "error": null,
+      "route_before": {
+        "active_port": 49550,
+        "legs": [
+          {
+            "source_port": 49550,
+            "to_exit": 45,
+            "from_exit": 38
+          }
+        ]
+      },
+      "route_after": {
+        "active_port": 49550,
+        "legs": [
+          {
+            "source_port": 49550,
+            "to_exit": 69,
+            "from_exit": 58
+          }
+        ]
+      },
+      "route_change": null,
+      "b_before": {
+        "active_port": 49554,
+        "legs": [
+          {
+            "source_port": 49554,
+            "to_exit": 11,
+            "from_exit": 7
+          }
+        ]
+      },
+      "b_after": {
+        "active_port": 49554,
+        "legs": [
+          {
+            "source_port": 49554,
+            "to_exit": 11,
+            "from_exit": 7
+          }
+        ]
+      },
+      "client": {
+        "epoch": 1,
+        "upstream_acked": 10240,
+        "downstream_delivered": 10320,
+        "error": null,
+        "events": [
+          {
+            "event": "attempt",
+            "epoch": 1,
+            "elapsed_ms": 0.528
+          },
+          {
+            "event": "attached",
+            "epoch": 1,
+            "elapsed_ms": 16.425,
+            "upstream_acked": 0
+          },
+          {
+            "event": "app_closed",
+            "epoch": 1,
+            "elapsed_ms": 440.963
+          }
+        ]
+      },
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "peer_ip": "127.0.0.1",
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        }
+      ],
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 57598,
+        "target_host": "172.18.175.25",
+        "target_port": 37855,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "8b9942da-e343-4d40-88da-a791171c03a5",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "exit": {
+        "epoch": 1,
+        "attachments": [
+          1
+        ],
+        "attach_sources": [
+          "172.18.160.1"
+        ],
+        "up_bytes": 10240,
+        "down_acked": 10320,
+        "down_bytes": 10320,
+        "terminal_reason": "client_close"
+      },
+      "startup_retries": [],
+      "ingress_a": {
+        "os": "Windows",
+        "udp": [
+          "127.0.0.1",
+          49547
+        ]
+      },
+      "ingress_b": {
+        "os": "Linux",
+        "udp": [
+          "172.18.175.25",
+          57598
+        ]
+      },
+      "run": 3
+    },
+    {
+      "scenario": "mist_entry_loss",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "echo_rtt_ms_by_sequence": [
+        8.06,
+        2.001,
+        2.156,
+        2.051,
+        2.319,
+        621.904,
+        2.147,
+        2.155,
+        2.129,
+        1.862
+      ],
+      "first_post_event_echo_ms": 621.915,
+      "application_echo_gap_ms": 621.956,
+      "error": null,
+      "route_before": {
+        "active_port": 49559,
+        "legs": [
+          {
+            "source_port": 49559,
+            "to_exit": 44,
+            "from_exit": 38
+          }
+        ]
+      },
+      "route_after": {
+        "active_port": null,
+        "legs": [
+          {
+            "source_port": 49559,
+            "to_exit": 44,
+            "from_exit": 38
+          }
+        ]
+      },
+      "route_change": {
+        "before_port": 49559,
+        "after_port": null
+      },
+      "b_before": {
+        "active_port": 49563,
+        "legs": [
+          {
+            "source_port": 49563,
+            "to_exit": 13,
+            "from_exit": 7
+          }
+        ]
+      },
+      "b_after": {
+        "active_port": 49563,
+        "legs": [
+          {
+            "source_port": 49563,
+            "to_exit": 44,
+            "from_exit": 35
+          }
+        ]
+      },
+      "client": {
+        "epoch": 2,
+        "upstream_acked": 10240,
+        "downstream_delivered": 10320,
+        "error": null,
+        "events": [
+          {
+            "event": "attempt",
+            "epoch": 1,
+            "elapsed_ms": 0.529
+          },
+          {
+            "event": "attached",
+            "epoch": 1,
+            "elapsed_ms": 15.638,
+            "upstream_acked": 0
+          },
+          {
+            "event": "path_failed",
+            "epoch": 1,
+            "elapsed_ms": 831.109,
+            "reason": "TimeoutError"
+          },
+          {
+            "event": "attempt",
+            "epoch": 2,
+            "elapsed_ms": 831.295
+          },
+          {
+            "event": "attached",
+            "epoch": 2,
+            "elapsed_ms": 846.991,
+            "upstream_acked": 5120
+          },
+          {
+            "event": "app_closed",
+            "epoch": 2,
+            "elapsed_ms": 1060.186
+          }
+        ]
+      },
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "peer_ip": "127.0.0.1",
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        }
+      ],
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 34055,
+        "target_host": "172.18.175.25",
+        "target_port": 56201,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "8b9942da-e343-4d40-88da-a791171c03a5",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "exit": {
+        "epoch": 2,
+        "attachments": [
+          1,
+          2
+        ],
+        "attach_sources": [
+          "172.18.160.1",
+          "172.18.175.25"
+        ],
+        "up_bytes": 10240,
+        "down_acked": 10320,
+        "down_bytes": 10320,
+        "terminal_reason": "client_close"
+      },
+      "startup_retries": [],
+      "ingress_a": {
+        "os": "Windows",
+        "udp": [
+          "127.0.0.1",
+          49556
+        ]
+      },
+      "ingress_b": {
+        "os": "Linux",
+        "udp": [
+          "172.18.175.25",
+          34055
+        ]
+      },
+      "run": 3
+    },
+    {
+      "scenario": "control",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "echo_rtt_ms_by_sequence": [
+        0.836,
+        0.808,
+        0.854,
+        0.706,
+        0.685,
+        0.698,
+        0.792,
+        0.782,
+        0.722,
+        0.754
+      ],
+      "first_post_event_echo_ms": 0.7,
+      "application_echo_gap_ms": 0.721,
+      "error": null,
+      "route_before": {
+        "active_port": 54502,
+        "legs": [
+          {
+            "source_port": 54502,
+            "to_exit": 26,
+            "from_exit": 19
+          }
+        ]
+      },
+      "route_after": {
+        "active_port": 54502,
+        "legs": [
+          {
+            "source_port": 54502,
+            "to_exit": 35,
+            "from_exit": 24
+          }
+        ]
+      },
+      "route_change": null,
+      "b_before": {
+        "active_port": 54506,
+        "legs": [
+          {
+            "source_port": 54506,
+            "to_exit": 15,
+            "from_exit": 11
+          }
+        ]
+      },
+      "b_after": {
+        "active_port": 54506,
+        "legs": [
+          {
+            "source_port": 54506,
+            "to_exit": 15,
+            "from_exit": 11
+          }
+        ]
+      },
+      "witness_origin_id": 2,
+      "witness_before_and_after_ok": true,
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "peer_ip": "172.18.160.1",
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        },
+        {
+          "connection_id": 2,
+          "peer_ip": "172.18.175.25",
+          "count": 2,
+          "first_seq": 0,
+          "last_seq": 1,
+          "contiguous": true
+        }
+      ],
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 36758,
+        "target_host": "172.18.175.25",
+        "target_port": 40775,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "8b9942da-e343-4d40-88da-a791171c03a5",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "exit": null,
+      "startup_retries": [],
+      "ingress_a": {
+        "os": "Windows",
+        "udp": [
+          "127.0.0.1",
+          54499
+        ]
+      },
+      "ingress_b": {
+        "os": "Linux",
+        "udp": [
+          "172.18.175.25",
+          36758
+        ]
+      },
+      "run": 4
+    },
+    {
+      "scenario": "entry_loss",
+      "outcome": "deadline",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "echo_rtt_ms_by_sequence": [
+        0.822,
+        0.89,
+        0.847,
+        0.856,
+        0.708
+      ],
+      "first_post_event_echo_ms": null,
+      "application_echo_gap_ms": null,
+      "error": {
+        "sequence": 5,
+        "kind": "TimeoutError",
+        "detail": "timed out",
+        "elapsed_ms": 10003.889
+      },
+      "route_before": {
+        "active_port": 54511,
+        "legs": [
+          {
+            "source_port": 54511,
+            "to_exit": 26,
+            "from_exit": 19
+          }
+        ]
+      },
+      "route_after": {
+        "active_port": null,
+        "legs": [
+          {
+            "source_port": 54511,
+            "to_exit": 26,
+            "from_exit": 19
+          }
+        ]
+      },
+      "route_change": {
+        "before_port": 54511,
+        "after_port": null
+      },
+      "b_before": {
+        "active_port": 54515,
+        "legs": [
+          {
+            "source_port": 54515,
+            "to_exit": 16,
+            "from_exit": 13
+          }
+        ]
+      },
+      "b_after": {
+        "active_port": 54515,
+        "legs": [
+          {
+            "source_port": 54515,
+            "to_exit": 21,
+            "from_exit": 17
+          }
+        ]
+      },
+      "witness_origin_id": 2,
+      "witness_before_and_after_ok": true,
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "peer_ip": "172.18.160.1",
+          "count": 5,
+          "first_seq": 0,
+          "last_seq": 4,
+          "contiguous": true
+        },
+        {
+          "connection_id": 2,
+          "peer_ip": "172.18.175.25",
+          "count": 2,
+          "first_seq": 0,
+          "last_seq": 1,
+          "contiguous": true
+        }
+      ],
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 57201,
+        "target_host": "172.18.175.25",
+        "target_port": 45783,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "8b9942da-e343-4d40-88da-a791171c03a5",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "exit": null,
+      "startup_retries": [],
+      "ingress_a": {
+        "os": "Windows",
+        "udp": [
+          "127.0.0.1",
+          54508
+        ]
+      },
+      "ingress_b": {
+        "os": "Linux",
+        "udp": [
+          "172.18.175.25",
+          57201
+        ]
+      },
+      "run": 4
+    },
+    {
+      "scenario": "mist_control",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "echo_rtt_ms_by_sequence": [
+        9.298,
+        2.119,
+        2.15,
+        2.176,
+        1.971,
+        2.618,
+        1.971,
+        2.278,
+        1.935,
+        2.14
+      ],
+      "first_post_event_echo_ms": 2.62,
+      "application_echo_gap_ms": 2.652,
+      "error": null,
+      "route_before": {
+        "active_port": 54521,
+        "legs": [
+          {
+            "source_port": 54521,
+            "to_exit": 49,
+            "from_exit": 41
+          }
+        ]
+      },
+      "route_after": {
+        "active_port": 54521,
+        "legs": [
+          {
+            "source_port": 54521,
+            "to_exit": 73,
+            "from_exit": 61
+          }
+        ]
+      },
+      "route_change": null,
+      "b_before": {
+        "active_port": 54525,
+        "legs": [
+          {
+            "source_port": 54525,
+            "to_exit": 12,
+            "from_exit": 7
+          }
+        ]
+      },
+      "b_after": {
+        "active_port": 54525,
+        "legs": [
+          {
+            "source_port": 54525,
+            "to_exit": 12,
+            "from_exit": 7
+          }
+        ]
+      },
+      "client": {
+        "epoch": 1,
+        "upstream_acked": 10240,
+        "downstream_delivered": 10320,
+        "error": null,
+        "events": [
+          {
+            "event": "attempt",
+            "epoch": 1,
+            "elapsed_ms": 0.6
+          },
+          {
+            "event": "attached",
+            "epoch": 1,
+            "elapsed_ms": 8.128,
+            "upstream_acked": 0
+          },
+          {
+            "event": "app_closed",
+            "epoch": 1,
+            "elapsed_ms": 432.913
+          }
+        ]
+      },
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "peer_ip": "127.0.0.1",
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        }
+      ],
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 48350,
+        "target_host": "172.18.175.25",
+        "target_port": 59485,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "8b9942da-e343-4d40-88da-a791171c03a5",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "exit": {
+        "epoch": 1,
+        "attachments": [
+          1
+        ],
+        "attach_sources": [
+          "172.18.160.1"
+        ],
+        "up_bytes": 10240,
+        "down_acked": 10320,
+        "down_bytes": 10320,
+        "terminal_reason": "client_close"
+      },
+      "startup_retries": [],
+      "ingress_a": {
+        "os": "Windows",
+        "udp": [
+          "127.0.0.1",
+          54518
+        ]
+      },
+      "ingress_b": {
+        "os": "Linux",
+        "udp": [
+          "172.18.175.25",
+          48350
+        ]
+      },
+      "run": 4
+    },
+    {
+      "scenario": "mist_entry_loss",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "echo_rtt_ms_by_sequence": [
+        8.888,
+        1.997,
+        2.363,
+        2.187,
+        1.953,
+        620.227,
+        2.096,
+        2.419,
+        1.989,
+        1.878
+      ],
+      "first_post_event_echo_ms": 620.24,
+      "application_echo_gap_ms": 620.282,
+      "error": null,
+      "route_before": {
+        "active_port": 54530,
+        "legs": [
+          {
+            "source_port": 54530,
+            "to_exit": 42,
+            "from_exit": 37
+          }
+        ]
+      },
+      "route_after": {
+        "active_port": null,
+        "legs": [
+          {
+            "source_port": 54530,
+            "to_exit": 42,
+            "from_exit": 37
+          }
+        ]
+      },
+      "route_change": {
+        "before_port": 54530,
+        "after_port": null
+      },
+      "b_before": {
+        "active_port": 54534,
+        "legs": [
+          {
+            "source_port": 54534,
+            "to_exit": 12,
+            "from_exit": 7
+          }
+        ]
+      },
+      "b_after": {
+        "active_port": 54534,
+        "legs": [
+          {
+            "source_port": 54534,
+            "to_exit": 42,
+            "from_exit": 36
+          }
+        ]
+      },
+      "client": {
+        "epoch": 2,
+        "upstream_acked": 10240,
+        "downstream_delivered": 10320,
+        "error": null,
+        "events": [
+          {
+            "event": "attempt",
+            "epoch": 1,
+            "elapsed_ms": 0.519
+          },
+          {
+            "event": "attached",
+            "epoch": 1,
+            "elapsed_ms": 16.115,
+            "upstream_acked": 0
+          },
+          {
+            "event": "path_failed",
+            "epoch": 1,
+            "elapsed_ms": 831.087,
+            "reason": "TimeoutError"
+          },
+          {
+            "event": "attempt",
+            "epoch": 2,
+            "elapsed_ms": 831.253
+          },
+          {
+            "event": "attached",
+            "epoch": 2,
+            "elapsed_ms": 846.997,
+            "upstream_acked": 5120
+          },
+          {
+            "event": "app_closed",
+            "epoch": 2,
+            "elapsed_ms": 1059.66
+          }
+        ]
+      },
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "peer_ip": "127.0.0.1",
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        }
+      ],
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 47840,
+        "target_host": "172.18.175.25",
+        "target_port": 57625,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "8b9942da-e343-4d40-88da-a791171c03a5",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "exit": {
+        "epoch": 2,
+        "attachments": [
+          1,
+          2
+        ],
+        "attach_sources": [
+          "172.18.160.1",
+          "172.18.175.25"
+        ],
+        "up_bytes": 10240,
+        "down_acked": 10320,
+        "down_bytes": 10320,
+        "terminal_reason": "client_close"
+      },
+      "startup_retries": [],
+      "ingress_a": {
+        "os": "Windows",
+        "udp": [
+          "127.0.0.1",
+          54527
+        ]
+      },
+      "ingress_b": {
+        "os": "Linux",
+        "udp": [
+          "172.18.175.25",
+          47840
+        ]
+      },
+      "run": 4
+    },
+    {
+      "scenario": "control",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "echo_rtt_ms_by_sequence": [
+        0.761,
+        0.867,
+        0.881,
+        0.925,
+        0.749,
+        0.704,
+        0.854,
+        0.847,
+        0.727,
+        0.716
+      ],
+      "first_post_event_echo_ms": 0.705,
+      "application_echo_gap_ms": 0.725,
+      "error": null,
+      "route_before": {
+        "active_port": 51960,
+        "legs": [
+          {
+            "source_port": 51960,
+            "to_exit": 31,
+            "from_exit": 23
+          }
+        ]
+      },
+      "route_after": {
+        "active_port": 51960,
+        "legs": [
+          {
+            "source_port": 51960,
+            "to_exit": 40,
+            "from_exit": 28
+          }
+        ]
+      },
+      "route_change": null,
+      "b_before": {
+        "active_port": 51964,
+        "legs": [
+          {
+            "source_port": 51964,
+            "to_exit": 15,
+            "from_exit": 11
+          }
+        ]
+      },
+      "b_after": {
+        "active_port": 51964,
+        "legs": [
+          {
+            "source_port": 51964,
+            "to_exit": 15,
+            "from_exit": 11
+          }
+        ]
+      },
+      "witness_origin_id": 2,
+      "witness_before_and_after_ok": true,
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "peer_ip": "172.18.160.1",
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        },
+        {
+          "connection_id": 2,
+          "peer_ip": "172.18.175.25",
+          "count": 2,
+          "first_seq": 0,
+          "last_seq": 1,
+          "contiguous": true
+        }
+      ],
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 34091,
+        "target_host": "172.18.175.25",
+        "target_port": 37889,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "8b9942da-e343-4d40-88da-a791171c03a5",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "exit": null,
+      "startup_retries": [],
+      "ingress_a": {
+        "os": "Windows",
+        "udp": [
+          "127.0.0.1",
+          51529
+        ]
+      },
+      "ingress_b": {
+        "os": "Linux",
+        "udp": [
+          "172.18.175.25",
+          34091
+        ]
+      },
+      "run": 5
+    },
+    {
+      "scenario": "entry_loss",
+      "outcome": "deadline",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "echo_rtt_ms_by_sequence": [
+        0.762,
+        0.765,
+        0.996,
+        0.864,
+        0.725
+      ],
+      "first_post_event_echo_ms": null,
+      "application_echo_gap_ms": null,
+      "error": {
+        "sequence": 5,
+        "kind": "TimeoutError",
+        "detail": "timed out",
+        "elapsed_ms": 10008.495
+      },
+      "route_before": {
+        "active_port": 51969,
+        "legs": [
+          {
+            "source_port": 51969,
+            "to_exit": 28,
+            "from_exit": 22
+          }
+        ]
+      },
+      "route_after": {
+        "active_port": null,
+        "legs": [
+          {
+            "source_port": 51969,
+            "to_exit": 28,
+            "from_exit": 22
+          }
+        ]
+      },
+      "route_change": {
+        "before_port": 51969,
+        "after_port": null
+      },
+      "b_before": {
+        "active_port": 51973,
+        "legs": [
+          {
+            "source_port": 51973,
+            "to_exit": 23,
+            "from_exit": 17
+          }
+        ]
+      },
+      "b_after": {
+        "active_port": 51973,
+        "legs": [
+          {
+            "source_port": 51973,
+            "to_exit": 24,
+            "from_exit": 18
+          }
+        ]
+      },
+      "witness_origin_id": 2,
+      "witness_before_and_after_ok": true,
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "peer_ip": "172.18.160.1",
+          "count": 5,
+          "first_seq": 0,
+          "last_seq": 4,
+          "contiguous": true
+        },
+        {
+          "connection_id": 2,
+          "peer_ip": "172.18.175.25",
+          "count": 2,
+          "first_seq": 0,
+          "last_seq": 1,
+          "contiguous": true
+        }
+      ],
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 46700,
+        "target_host": "172.18.175.25",
+        "target_port": 34187,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "8b9942da-e343-4d40-88da-a791171c03a5",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "exit": null,
+      "startup_retries": [],
+      "ingress_a": {
+        "os": "Windows",
+        "udp": [
+          "127.0.0.1",
+          51966
+        ]
+      },
+      "ingress_b": {
+        "os": "Linux",
+        "udp": [
+          "172.18.175.25",
+          46700
+        ]
+      },
+      "run": 5
+    },
+    {
+      "scenario": "mist_control",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "echo_rtt_ms_by_sequence": [
+        8.804,
+        1.945,
+        2.123,
+        1.867,
+        2.076,
+        2.724,
+        2.044,
+        2.091,
+        1.907,
+        2.19
+      ],
+      "first_post_event_echo_ms": 2.726,
+      "application_echo_gap_ms": 2.771,
+      "error": null,
+      "route_before": {
+        "active_port": 60242,
+        "legs": [
+          {
+            "source_port": 60242,
+            "to_exit": 46,
+            "from_exit": 39
+          }
+        ]
+      },
+      "route_after": {
+        "active_port": 60242,
+        "legs": [
+          {
+            "source_port": 60242,
+            "to_exit": 70,
+            "from_exit": 59
+          }
+        ]
+      },
+      "route_change": null,
+      "b_before": {
+        "active_port": 57846,
+        "legs": [
+          {
+            "source_port": 57846,
+            "to_exit": 13,
+            "from_exit": 7
+          }
+        ]
+      },
+      "b_after": {
+        "active_port": 57846,
+        "legs": [
+          {
+            "source_port": 57846,
+            "to_exit": 13,
+            "from_exit": 7
+          }
+        ]
+      },
+      "client": {
+        "epoch": 1,
+        "upstream_acked": 10240,
+        "downstream_delivered": 10320,
+        "error": null,
+        "events": [
+          {
+            "event": "attempt",
+            "epoch": 1,
+            "elapsed_ms": 0.521
+          },
+          {
+            "event": "attached",
+            "epoch": 1,
+            "elapsed_ms": 16.156,
+            "upstream_acked": 0
+          },
+          {
+            "event": "app_closed",
+            "epoch": 1,
+            "elapsed_ms": 441.2
+          }
+        ]
+      },
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "peer_ip": "127.0.0.1",
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        }
+      ],
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 33547,
+        "target_host": "172.18.175.25",
+        "target_port": 40515,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "8b9942da-e343-4d40-88da-a791171c03a5",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "exit": {
+        "epoch": 1,
+        "attachments": [
+          1
+        ],
+        "attach_sources": [
+          "172.18.160.1"
+        ],
+        "up_bytes": 10240,
+        "down_acked": 10320,
+        "down_bytes": 10320,
+        "terminal_reason": "client_close"
+      },
+      "startup_retries": [],
+      "ingress_a": {
+        "os": "Windows",
+        "udp": [
+          "127.0.0.1",
+          60239
+        ]
+      },
+      "ingress_b": {
+        "os": "Linux",
+        "udp": [
+          "172.18.175.25",
+          33547
+        ]
+      },
+      "run": 5
+    },
+    {
+      "scenario": "mist_entry_loss",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "echo_rtt_ms_by_sequence": [
+        8.001,
+        1.983,
+        1.971,
+        2.035,
+        2.159,
+        618.426,
+        2.266,
+        1.925,
+        2.289,
+        1.908
+      ],
+      "first_post_event_echo_ms": 618.438,
+      "application_echo_gap_ms": 618.475,
+      "error": null,
+      "route_before": {
+        "active_port": 61307,
+        "legs": [
+          {
+            "source_port": 61307,
+            "to_exit": 46,
+            "from_exit": 40
+          }
+        ]
+      },
+      "route_after": {
+        "active_port": null,
+        "legs": [
+          {
+            "source_port": 61307,
+            "to_exit": 46,
+            "from_exit": 40
+          }
+        ]
+      },
+      "route_change": {
+        "before_port": 61307,
+        "after_port": null
+      },
+      "b_before": {
+        "active_port": 61311,
+        "legs": [
+          {
+            "source_port": 61311,
+            "to_exit": 15,
+            "from_exit": 7
+          }
+        ]
+      },
+      "b_after": {
+        "active_port": 61311,
+        "legs": [
+          {
+            "source_port": 61311,
+            "to_exit": 45,
+            "from_exit": 35
+          }
+        ]
+      },
+      "client": {
+        "epoch": 2,
+        "upstream_acked": 10240,
+        "downstream_delivered": 10320,
+        "error": null,
+        "events": [
+          {
+            "event": "attempt",
+            "epoch": 1,
+            "elapsed_ms": 0.515
+          },
+          {
+            "event": "attached",
+            "epoch": 1,
+            "elapsed_ms": 18.204,
+            "upstream_acked": 0
+          },
+          {
+            "event": "path_failed",
+            "epoch": 1,
+            "elapsed_ms": 829.451,
+            "reason": "TimeoutError"
+          },
+          {
+            "event": "attempt",
+            "epoch": 2,
+            "elapsed_ms": 829.605
+          },
+          {
+            "event": "attached",
+            "epoch": 2,
+            "elapsed_ms": 845.664,
+            "upstream_acked": 5120
+          },
+          {
+            "event": "app_closed",
+            "epoch": 2,
+            "elapsed_ms": 1059.027
+          }
+        ]
+      },
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "peer_ip": "127.0.0.1",
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        }
+      ],
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 49837,
+        "target_host": "172.18.175.25",
+        "target_port": 43051,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "8b9942da-e343-4d40-88da-a791171c03a5",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "exit": {
+        "epoch": 2,
+        "attachments": [
+          1,
+          2
+        ],
+        "attach_sources": [
+          "172.18.160.1",
+          "172.18.175.25"
+        ],
+        "up_bytes": 10240,
+        "down_acked": 10320,
+        "down_bytes": 10320,
+        "terminal_reason": "client_close"
+      },
+      "startup_retries": [],
+      "ingress_a": {
+        "os": "Windows",
+        "udp": [
+          "127.0.0.1",
+          61304
+        ]
+      },
+      "ingress_b": {
+        "os": "Linux",
+        "udp": [
+          "172.18.175.25",
+          49837
+        ]
+      },
+      "run": 5
+    }
+  ]
+}

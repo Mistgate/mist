@@ -1,0 +1,5654 @@
+{
+  "started_utc": "2026-11-12T07:48:32.665833+00:00",
+  "host": {
+    "os": "Windows-11-10.0.26200-SP0",
+    "python": "3.14.3",
+    "hysteria_sha256": "31c0fb6a92beac7fc43bef6e8a31ce681eac29d78feef7a5884f2c797bfdba24"
+  },
+  "topology": "Windows client and Hysteria ingress A; Hysteria ingress B, fixed mist exit and TCP origin in a separate WSL2 Linux kernel",
+  "settings": {
+    "runs": 5,
+    "path_timeout": 0.6,
+    "deadline": 5.0,
+    "confirm_ms": 480.0,
+    "link_profile": {
+      "name": "variable",
+      "one_way_delay_ms": 32,
+      "uniform_jitter_plus_minus_ms": 12,
+      "drop_probability": 0.0075,
+      "base_seed": 20261112,
+      "seed_rule": "base_seed + run - 1",
+      "directions": "independent A/B and to_exit/from_exit; FIFO by arrival per direction",
+      "sampling_window": "after both Hysteria clients are ready through trial teardown"
+    },
+    "suite": "failover",
+    "policy": "paired",
+    "scenarios": [
+      "healthy",
+      "hard_cut"
+    ],
+    "pre_frames": 5,
+    "post_frames": 5,
+    "between_frames_seconds": 0.05
+  },
+  "trials": [
+    {
+      "scenario": "healthy",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "echo_rtt_ms_by_sequence": [
+        400.129,
+        183.331,
+        166.632,
+        179.057,
+        158.216,
+        237.75,
+        195.821,
+        212.509,
+        158.295,
+        191.665
+      ],
+      "first_post_event_echo_ms": 237.754,
+      "application_echo_gap_ms": 237.794,
+      "error": null,
+      "route_before": {
+        "active_port": 63322,
+        "legs": [
+          {
+            "source_port": 63322,
+            "to_exit": 51,
+            "from_exit": 47
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 39,
+          "released": 39,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 40,
+          "released": 40,
+          "discarded_on_cut": 0
+        }
+      },
+      "route_after": {
+        "active_port": 63322,
+        "legs": [
+          {
+            "source_port": 63322,
+            "to_exit": 71,
+            "from_exit": 67
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 59,
+          "released": 59,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 60,
+          "released": 60,
+          "discarded_on_cut": 0
+        }
+      },
+      "route_change": null,
+      "b_before": {
+        "active_port": 63326,
+        "legs": [
+          {
+            "source_port": 63326,
+            "to_exit": 18,
+            "from_exit": 14
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 7,
+          "released": 7,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 7,
+          "released": 7,
+          "discarded_on_cut": 0
+        }
+      },
+      "b_after": {
+        "active_port": 63326,
+        "legs": [
+          {
+            "source_port": 63326,
+            "to_exit": 18,
+            "from_exit": 14
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 7,
+          "released": 7,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 7,
+          "released": 7,
+          "discarded_on_cut": 0
+        }
+      },
+      "client": {
+        "epoch": 1,
+        "upstream_acked": 10240,
+        "downstream_delivered": 10320,
+        "error": null,
+        "adaptive": false,
+        "suspect_floor_seconds": 0.025,
+        "suspect_seconds": null,
+        "confirm_floor_seconds": 0.48,
+        "rtt_samples": 0,
+        "standby_queries": 0,
+        "resume_attempts": 0,
+        "resume_retries": 0,
+        "events": [
+          {
+            "event": "attempt",
+            "epoch": 1,
+            "elapsed_ms": 3.389
+          },
+          {
+            "event": "attached",
+            "epoch": 1,
+            "elapsed_ms": 257.467,
+            "upstream_acked": 0
+          },
+          {
+            "event": "app_closed",
+            "epoch": 1,
+            "elapsed_ms": 2568.011
+          }
+        ]
+      },
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 45518,
+        "target_host": "172.18.175.25",
+        "target_port": 42309,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "6fac0a65-d90b-4d34-bd19-47f4c5e43c53",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "exit": {
+        "epoch": 1,
+        "attachments": [
+          1
+        ],
+        "attach_sources": [
+          "172.18.160.1"
+        ],
+        "resume_rebinds": 0,
+        "resume_rebind_source": null,
+        "up_bytes": 10240,
+        "down_acked": 10320,
+        "down_bytes": 10320,
+        "terminal_reason": "client_close"
+      },
+      "startup_retries": [],
+      "link_profile": {
+        "name": "variable",
+        "seed": 20261112,
+        "paths": {
+          "A": {
+            "to_exit": {
+              "stream_seed": "20261112/A/to_exit",
+              "sampled_datagrams": 62,
+              "delayed_datagrams": 62,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 62
+            },
+            "from_exit": {
+              "stream_seed": "20261112/A/from_exit",
+              "sampled_datagrams": 64,
+              "delayed_datagrams": 64,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 61
+            }
+          },
+          "B": {
+            "to_exit": {
+              "stream_seed": "20261112/B/to_exit",
+              "sampled_datagrams": 7,
+              "delayed_datagrams": 7,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 7
+            },
+            "from_exit": {
+              "stream_seed": "20261112/B/from_exit",
+              "sampled_datagrams": 7,
+              "delayed_datagrams": 7,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 7
+            }
+          }
+        }
+      },
+      "ingress_a": {
+        "os": "Windows",
+        "udp": [
+          "127.0.0.1",
+          63319
+        ]
+      },
+      "ingress_b": {
+        "os": "Linux",
+        "udp": [
+          "172.18.175.25",
+          45518
+        ]
+      },
+      "validation_errors": [],
+      "false_switch": false,
+      "switch_attempted": false,
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "peer_ip": "127.0.0.1",
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        }
+      ],
+      "policy": "fixed",
+      "run": 1
+    },
+    {
+      "scenario": "healthy",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "echo_rtt_ms_by_sequence": [
+        403.21,
+        191.724,
+        166.652,
+        174.983,
+        170.778,
+        241.984,
+        183.11,
+        200.013,
+        158.304,
+        191.67
+      ],
+      "first_post_event_echo_ms": 241.989,
+      "application_echo_gap_ms": 242.055,
+      "error": null,
+      "route_before": {
+        "active_port": 63375,
+        "legs": [
+          {
+            "source_port": 63375,
+            "to_exit": 52,
+            "from_exit": 47
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 39,
+          "released": 39,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 40,
+          "released": 40,
+          "discarded_on_cut": 0
+        }
+      },
+      "route_after": {
+        "active_port": 63375,
+        "legs": [
+          {
+            "source_port": 63375,
+            "to_exit": 72,
+            "from_exit": 67
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 59,
+          "released": 59,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 60,
+          "released": 60,
+          "discarded_on_cut": 0
+        }
+      },
+      "route_change": null,
+      "b_before": {
+        "active_port": 63379,
+        "legs": [
+          {
+            "source_port": 63379,
+            "to_exit": 17,
+            "from_exit": 14
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 7,
+          "released": 7,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 7,
+          "released": 7,
+          "discarded_on_cut": 0
+        }
+      },
+      "b_after": {
+        "active_port": 63379,
+        "legs": [
+          {
+            "source_port": 63379,
+            "to_exit": 17,
+            "from_exit": 14
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 7,
+          "released": 7,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 7,
+          "released": 7,
+          "discarded_on_cut": 0
+        }
+      },
+      "client": {
+        "epoch": 1,
+        "upstream_acked": 10240,
+        "downstream_delivered": 10320,
+        "error": null,
+        "adaptive": true,
+        "suspect_floor_seconds": 0.025,
+        "suspect_seconds": 0.1115505781755322,
+        "confirm_floor_seconds": 0.48,
+        "rtt_samples": 10,
+        "standby_queries": 0,
+        "resume_attempts": 0,
+        "resume_retries": 0,
+        "events": [
+          {
+            "event": "attempt",
+            "epoch": 1,
+            "elapsed_ms": 0.582
+          },
+          {
+            "event": "attached",
+            "epoch": 1,
+            "elapsed_ms": 257.806,
+            "upstream_acked": 0
+          },
+          {
+            "event": "app_closed",
+            "epoch": 1,
+            "elapsed_ms": 2564.092
+          }
+        ]
+      },
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 44321,
+        "target_host": "172.18.175.25",
+        "target_port": 48711,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "6fac0a65-d90b-4d34-bd19-47f4c5e43c53",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "exit": {
+        "epoch": 1,
+        "attachments": [
+          1
+        ],
+        "attach_sources": [
+          "172.18.160.1"
+        ],
+        "resume_rebinds": 0,
+        "resume_rebind_source": null,
+        "up_bytes": 10240,
+        "down_acked": 10320,
+        "down_bytes": 10320,
+        "terminal_reason": "client_close"
+      },
+      "startup_retries": [],
+      "link_profile": {
+        "name": "variable",
+        "seed": 20261112,
+        "paths": {
+          "A": {
+            "to_exit": {
+              "stream_seed": "20261112/A/to_exit",
+              "sampled_datagrams": 62,
+              "delayed_datagrams": 62,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 62
+            },
+            "from_exit": {
+              "stream_seed": "20261112/A/from_exit",
+              "sampled_datagrams": 64,
+              "delayed_datagrams": 64,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 61
+            }
+          },
+          "B": {
+            "to_exit": {
+              "stream_seed": "20261112/B/to_exit",
+              "sampled_datagrams": 7,
+              "delayed_datagrams": 7,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 7
+            },
+            "from_exit": {
+              "stream_seed": "20261112/B/from_exit",
+              "sampled_datagrams": 7,
+              "delayed_datagrams": 7,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 7
+            }
+          }
+        }
+      },
+      "ingress_a": {
+        "os": "Windows",
+        "udp": [
+          "127.0.0.1",
+          63372
+        ]
+      },
+      "ingress_b": {
+        "os": "Linux",
+        "udp": [
+          "172.18.175.25",
+          44321
+        ]
+      },
+      "validation_errors": [],
+      "false_switch": false,
+      "switch_attempted": false,
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "peer_ip": "127.0.0.1",
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        }
+      ],
+      "policy": "adaptive",
+      "run": 1
+    },
+    {
+      "scenario": "hard_cut",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "echo_rtt_ms_by_sequence": [
+        426.932,
+        149.707,
+        170.792,
+        187.547,
+        179.235,
+        988.32,
+        191.611,
+        367.226,
+        145.705,
+        187.201
+      ],
+      "first_post_event_echo_ms": 988.347,
+      "application_echo_gap_ms": 988.399,
+      "error": null,
+      "route_before": {
+        "active_port": 64868,
+        "legs": [
+          {
+            "source_port": 64868,
+            "to_exit": 43,
+            "from_exit": 39
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 29,
+          "released": 29,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 30,
+          "released": 30,
+          "discarded_on_cut": 0
+        }
+      },
+      "route_after": {
+        "active_port": null,
+        "legs": [
+          {
+            "source_port": 64868,
+            "to_exit": 43,
+            "from_exit": 39
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 29,
+          "released": 29,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 30,
+          "released": 30,
+          "discarded_on_cut": 0
+        }
+      },
+      "route_change": {
+        "before_port": 64868,
+        "after_port": null
+      },
+      "b_before": {
+        "active_port": 64872,
+        "legs": [
+          {
+            "source_port": 64872,
+            "to_exit": 20,
+            "from_exit": 14
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 10,
+          "released": 10,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 9,
+          "released": 9,
+          "discarded_on_cut": 0
+        }
+      },
+      "b_after": {
+        "active_port": 64872,
+        "legs": [
+          {
+            "source_port": 64872,
+            "to_exit": 47,
+            "from_exit": 41
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 37,
+          "released": 37,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 36,
+          "released": 36,
+          "discarded_on_cut": 0
+        }
+      },
+      "client": {
+        "epoch": 2,
+        "upstream_acked": 10240,
+        "downstream_delivered": 10320,
+        "error": null,
+        "adaptive": false,
+        "suspect_floor_seconds": 0.025,
+        "suspect_seconds": null,
+        "confirm_floor_seconds": 0.48,
+        "rtt_samples": 0,
+        "standby_queries": 0,
+        "resume_attempts": 1,
+        "resume_retries": 0,
+        "events": [
+          {
+            "event": "attempt",
+            "epoch": 1,
+            "elapsed_ms": 0.591
+          },
+          {
+            "event": "attached",
+            "epoch": 1,
+            "elapsed_ms": 259.796,
+            "upstream_acked": 0
+          },
+          {
+            "event": "path_failed",
+            "epoch": 1,
+            "elapsed_ms": 1920.478,
+            "reason": "TimeoutError"
+          },
+          {
+            "event": "attempt",
+            "epoch": 2,
+            "elapsed_ms": 1920.647
+          },
+          {
+            "event": "resume_attempt",
+            "epoch": 2,
+            "elapsed_ms": 2079.643,
+            "attempt": 1,
+            "operation": "T"
+          },
+          {
+            "event": "attached",
+            "epoch": 2,
+            "elapsed_ms": 2170.697,
+            "upstream_acked": 5120
+          },
+          {
+            "event": "app_closed",
+            "epoch": 2,
+            "elapsed_ms": 3484.497
+          }
+        ]
+      },
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 45304,
+        "target_host": "172.18.175.25",
+        "target_port": 44885,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "6fac0a65-d90b-4d34-bd19-47f4c5e43c53",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "exit": {
+        "epoch": 2,
+        "attachments": [
+          1,
+          2
+        ],
+        "attach_sources": [
+          "172.18.160.1",
+          "172.18.175.25"
+        ],
+        "resume_rebinds": 0,
+        "resume_rebind_source": null,
+        "up_bytes": 10240,
+        "down_acked": 10320,
+        "down_bytes": 10320,
+        "terminal_reason": "client_close"
+      },
+      "startup_retries": [],
+      "link_profile": {
+        "name": "variable",
+        "seed": 20261112,
+        "paths": {
+          "A": {
+            "to_exit": {
+              "stream_seed": "20261112/A/to_exit",
+              "sampled_datagrams": 29,
+              "delayed_datagrams": 29,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 29
+            },
+            "from_exit": {
+              "stream_seed": "20261112/A/from_exit",
+              "sampled_datagrams": 30,
+              "delayed_datagrams": 30,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 30
+            }
+          },
+          "B": {
+            "to_exit": {
+              "stream_seed": "20261112/B/to_exit",
+              "sampled_datagrams": 41,
+              "delayed_datagrams": 40,
+              "dropped_datagrams": 1,
+              "forwarded_datagrams": 40
+            },
+            "from_exit": {
+              "stream_seed": "20261112/B/from_exit",
+              "sampled_datagrams": 38,
+              "delayed_datagrams": 38,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 37
+            }
+          }
+        }
+      },
+      "ingress_a": {
+        "os": "Windows",
+        "udp": [
+          "127.0.0.1",
+          64865
+        ]
+      },
+      "ingress_b": {
+        "os": "Linux",
+        "udp": [
+          "172.18.175.25",
+          45304
+        ]
+      },
+      "validation_errors": [],
+      "false_switch": null,
+      "switch_attempted": true,
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "peer_ip": "127.0.0.1",
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        }
+      ],
+      "policy": "fixed",
+      "run": 1
+    },
+    {
+      "scenario": "hard_cut",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "echo_rtt_ms_by_sequence": [
+        416.66,
+        149.508,
+        194.223,
+        187.844,
+        189.57,
+        996.011,
+        366.051,
+        158.445,
+        166.772,
+        183.391
+      ],
+      "first_post_event_echo_ms": 996.034,
+      "application_echo_gap_ms": 996.12,
+      "error": null,
+      "route_before": {
+        "active_port": 61632,
+        "legs": [
+          {
+            "source_port": 61632,
+            "to_exit": 49,
+            "from_exit": 43
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 36,
+          "released": 36,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 36,
+          "released": 36,
+          "discarded_on_cut": 0
+        }
+      },
+      "route_after": {
+        "active_port": null,
+        "legs": [
+          {
+            "source_port": 61632,
+            "to_exit": 49,
+            "from_exit": 43
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 36,
+          "released": 36,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 36,
+          "released": 36,
+          "discarded_on_cut": 0
+        }
+      },
+      "route_change": {
+        "before_port": 61632,
+        "after_port": null
+      },
+      "b_before": {
+        "active_port": 61636,
+        "legs": [
+          {
+            "source_port": 61636,
+            "to_exit": 18,
+            "from_exit": 14
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 9,
+          "released": 9,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 9,
+          "released": 9,
+          "discarded_on_cut": 0
+        }
+      },
+      "b_after": {
+        "active_port": 61636,
+        "legs": [
+          {
+            "source_port": 61636,
+            "to_exit": 48,
+            "from_exit": 44
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 39,
+          "released": 39,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 39,
+          "released": 39,
+          "discarded_on_cut": 0
+        }
+      },
+      "client": {
+        "epoch": 2,
+        "upstream_acked": 10240,
+        "downstream_delivered": 10320,
+        "error": null,
+        "adaptive": true,
+        "suspect_floor_seconds": 0.025,
+        "suspect_seconds": 0.1578355796756341,
+        "confirm_floor_seconds": 0.48,
+        "rtt_samples": 5,
+        "standby_queries": 1,
+        "resume_attempts": 1,
+        "resume_retries": 0,
+        "events": [
+          {
+            "event": "attempt",
+            "epoch": 1,
+            "elapsed_ms": 0.572
+          },
+          {
+            "event": "attached",
+            "epoch": 1,
+            "elapsed_ms": 249.275,
+            "upstream_acked": 0
+          },
+          {
+            "event": "standby_query",
+            "epoch": 1,
+            "elapsed_ms": 1597.918,
+            "phase": "before",
+            "result": "unavailable",
+            "reason": "TimeoutError"
+          },
+          {
+            "event": "path_failed",
+            "epoch": 1,
+            "elapsed_ms": 1942.861,
+            "reason": "TimeoutError"
+          },
+          {
+            "event": "attempt",
+            "epoch": 2,
+            "elapsed_ms": 1943.071
+          },
+          {
+            "event": "resume_attempt",
+            "epoch": 2,
+            "elapsed_ms": 2098.847,
+            "attempt": 1,
+            "operation": "T"
+          },
+          {
+            "event": "attached",
+            "epoch": 2,
+            "elapsed_ms": 2160.247,
+            "upstream_acked": 5120
+          },
+          {
+            "event": "app_closed",
+            "epoch": 2,
+            "elapsed_ms": 3477.963
+          }
+        ]
+      },
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 53854,
+        "target_host": "172.18.175.25",
+        "target_port": 36409,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "6fac0a65-d90b-4d34-bd19-47f4c5e43c53",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "exit": {
+        "epoch": 2,
+        "attachments": [
+          1,
+          2
+        ],
+        "attach_sources": [
+          "172.18.160.1",
+          "172.18.175.25"
+        ],
+        "resume_rebinds": 0,
+        "resume_rebind_source": null,
+        "up_bytes": 10240,
+        "down_acked": 10320,
+        "down_bytes": 10320,
+        "terminal_reason": "client_close"
+      },
+      "startup_retries": [],
+      "link_profile": {
+        "name": "variable",
+        "seed": 20261112,
+        "paths": {
+          "A": {
+            "to_exit": {
+              "stream_seed": "20261112/A/to_exit",
+              "sampled_datagrams": 36,
+              "delayed_datagrams": 36,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 36
+            },
+            "from_exit": {
+              "stream_seed": "20261112/A/from_exit",
+              "sampled_datagrams": 36,
+              "delayed_datagrams": 36,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 36
+            }
+          },
+          "B": {
+            "to_exit": {
+              "stream_seed": "20261112/B/to_exit",
+              "sampled_datagrams": 43,
+              "delayed_datagrams": 42,
+              "dropped_datagrams": 1,
+              "forwarded_datagrams": 41
+            },
+            "from_exit": {
+              "stream_seed": "20261112/B/from_exit",
+              "sampled_datagrams": 42,
+              "delayed_datagrams": 42,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 40
+            }
+          }
+        }
+      },
+      "ingress_a": {
+        "os": "Windows",
+        "udp": [
+          "127.0.0.1",
+          61629
+        ]
+      },
+      "ingress_b": {
+        "os": "Linux",
+        "udp": [
+          "172.18.175.25",
+          53854
+        ]
+      },
+      "validation_errors": [],
+      "false_switch": null,
+      "switch_attempted": true,
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "peer_ip": "127.0.0.1",
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        }
+      ],
+      "policy": "adaptive",
+      "run": 1
+    },
+    {
+      "scenario": "healthy",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "echo_rtt_ms_by_sequence": [
+        405.601,
+        178.973,
+        333.581,
+        183.34,
+        200.103,
+        220.461,
+        171.034,
+        153.847,
+        191.553,
+        291.872
+      ],
+      "first_post_event_echo_ms": 220.464,
+      "application_echo_gap_ms": 220.543,
+      "error": null,
+      "route_before": {
+        "active_port": 64144,
+        "legs": [
+          {
+            "source_port": 64144,
+            "to_exit": 49,
+            "from_exit": 45
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 37,
+          "released": 37,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 38,
+          "released": 38,
+          "discarded_on_cut": 0
+        }
+      },
+      "route_after": {
+        "active_port": 64144,
+        "legs": [
+          {
+            "source_port": 64144,
+            "to_exit": 70,
+            "from_exit": 66
+          }
+        ],
+        "request_queue": {
+          "pending": 1,
+          "delayed_by_policy": 0,
+          "enqueued": 59,
+          "released": 58,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 59,
+          "released": 59,
+          "discarded_on_cut": 0
+        }
+      },
+      "route_change": null,
+      "b_before": {
+        "active_port": 64148,
+        "legs": [
+          {
+            "source_port": 64148,
+            "to_exit": 20,
+            "from_exit": 16
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 10,
+          "released": 10,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 11,
+          "released": 11,
+          "discarded_on_cut": 0
+        }
+      },
+      "b_after": {
+        "active_port": 64148,
+        "legs": [
+          {
+            "source_port": 64148,
+            "to_exit": 20,
+            "from_exit": 16
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 10,
+          "released": 10,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 11,
+          "released": 11,
+          "discarded_on_cut": 0
+        }
+      },
+      "client": {
+        "epoch": 1,
+        "upstream_acked": 10240,
+        "downstream_delivered": 10320,
+        "error": null,
+        "adaptive": true,
+        "suspect_floor_seconds": 0.025,
+        "suspect_seconds": 0.11699597165195678,
+        "confirm_floor_seconds": 0.48,
+        "rtt_samples": 10,
+        "standby_queries": 0,
+        "resume_attempts": 0,
+        "resume_retries": 0,
+        "events": [
+          {
+            "event": "attempt",
+            "epoch": 1,
+            "elapsed_ms": 0.546
+          },
+          {
+            "event": "attached",
+            "epoch": 1,
+            "elapsed_ms": 243.351,
+            "upstream_acked": 0
+          },
+          {
+            "event": "app_closed",
+            "epoch": 1,
+            "elapsed_ms": 2812.603
+          }
+        ]
+      },
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 48645,
+        "target_host": "172.18.175.25",
+        "target_port": 59273,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "6fac0a65-d90b-4d34-bd19-47f4c5e43c53",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "exit": {
+        "epoch": 1,
+        "attachments": [
+          1
+        ],
+        "attach_sources": [
+          "172.18.160.1"
+        ],
+        "resume_rebinds": 0,
+        "resume_rebind_source": null,
+        "up_bytes": 10240,
+        "down_acked": 10320,
+        "down_bytes": 10320,
+        "terminal_reason": "client_close"
+      },
+      "startup_retries": [],
+      "link_profile": {
+        "name": "variable",
+        "seed": 20261113,
+        "paths": {
+          "A": {
+            "to_exit": {
+              "stream_seed": "20261113/A/to_exit",
+              "sampled_datagrams": 62,
+              "delayed_datagrams": 62,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 62
+            },
+            "from_exit": {
+              "stream_seed": "20261113/A/from_exit",
+              "sampled_datagrams": 64,
+              "delayed_datagrams": 62,
+              "dropped_datagrams": 2,
+              "forwarded_datagrams": 61
+            }
+          },
+          "B": {
+            "to_exit": {
+              "stream_seed": "20261113/B/to_exit",
+              "sampled_datagrams": 10,
+              "delayed_datagrams": 10,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 10
+            },
+            "from_exit": {
+              "stream_seed": "20261113/B/from_exit",
+              "sampled_datagrams": 11,
+              "delayed_datagrams": 11,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 11
+            }
+          }
+        }
+      },
+      "ingress_a": {
+        "os": "Windows",
+        "udp": [
+          "127.0.0.1",
+          64141
+        ]
+      },
+      "ingress_b": {
+        "os": "Linux",
+        "udp": [
+          "172.18.175.25",
+          48645
+        ]
+      },
+      "validation_errors": [],
+      "false_switch": false,
+      "switch_attempted": false,
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "peer_ip": "127.0.0.1",
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        }
+      ],
+      "policy": "adaptive",
+      "run": 2
+    },
+    {
+      "scenario": "healthy",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "echo_rtt_ms_by_sequence": [
+        452.841,
+        170.956,
+        396.079,
+        153.931,
+        162.464,
+        237.671,
+        162.363,
+        191.606,
+        287.627,
+        179.152
+      ],
+      "first_post_event_echo_ms": 237.675,
+      "application_echo_gap_ms": 237.773,
+      "error": null,
+      "route_before": {
+        "active_port": 54728,
+        "legs": [
+          {
+            "source_port": 54728,
+            "to_exit": 52,
+            "from_exit": 48
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 40,
+          "released": 40,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 41,
+          "released": 41,
+          "discarded_on_cut": 0
+        }
+      },
+      "route_after": {
+        "active_port": 54728,
+        "legs": [
+          {
+            "source_port": 54728,
+            "to_exit": 75,
+            "from_exit": 71
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 63,
+          "released": 63,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 64,
+          "released": 64,
+          "discarded_on_cut": 0
+        }
+      },
+      "route_change": null,
+      "b_before": {
+        "active_port": 54732,
+        "legs": [
+          {
+            "source_port": 54732,
+            "to_exit": 19,
+            "from_exit": 15
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 8,
+          "released": 8,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 7,
+          "released": 7,
+          "discarded_on_cut": 0
+        }
+      },
+      "b_after": {
+        "active_port": 54732,
+        "legs": [
+          {
+            "source_port": 54732,
+            "to_exit": 19,
+            "from_exit": 15
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 8,
+          "released": 8,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 7,
+          "released": 7,
+          "discarded_on_cut": 0
+        }
+      },
+      "client": {
+        "epoch": 1,
+        "upstream_acked": 10240,
+        "downstream_delivered": 10320,
+        "error": null,
+        "adaptive": false,
+        "suspect_floor_seconds": 0.025,
+        "suspect_seconds": null,
+        "confirm_floor_seconds": 0.48,
+        "rtt_samples": 0,
+        "standby_queries": 0,
+        "resume_attempts": 0,
+        "resume_retries": 0,
+        "events": [
+          {
+            "event": "attempt",
+            "epoch": 1,
+            "elapsed_ms": 0.551
+          },
+          {
+            "event": "attached",
+            "epoch": 1,
+            "elapsed_ms": 265.637,
+            "upstream_acked": 0
+          },
+          {
+            "event": "app_closed",
+            "epoch": 1,
+            "elapsed_ms": 2864.01
+          }
+        ]
+      },
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 53059,
+        "target_host": "172.18.175.25",
+        "target_port": 35315,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "6fac0a65-d90b-4d34-bd19-47f4c5e43c53",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "exit": {
+        "epoch": 1,
+        "attachments": [
+          1
+        ],
+        "attach_sources": [
+          "172.18.160.1"
+        ],
+        "resume_rebinds": 0,
+        "resume_rebind_source": null,
+        "up_bytes": 10240,
+        "down_acked": 10320,
+        "down_bytes": 10320,
+        "terminal_reason": "client_close"
+      },
+      "startup_retries": [],
+      "link_profile": {
+        "name": "variable",
+        "seed": 20261113,
+        "paths": {
+          "A": {
+            "to_exit": {
+              "stream_seed": "20261113/A/to_exit",
+              "sampled_datagrams": 66,
+              "delayed_datagrams": 66,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 66
+            },
+            "from_exit": {
+              "stream_seed": "20261113/A/from_exit",
+              "sampled_datagrams": 68,
+              "delayed_datagrams": 66,
+              "dropped_datagrams": 2,
+              "forwarded_datagrams": 65
+            }
+          },
+          "B": {
+            "to_exit": {
+              "stream_seed": "20261113/B/to_exit",
+              "sampled_datagrams": 8,
+              "delayed_datagrams": 8,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 8
+            },
+            "from_exit": {
+              "stream_seed": "20261113/B/from_exit",
+              "sampled_datagrams": 7,
+              "delayed_datagrams": 7,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 7
+            }
+          }
+        }
+      },
+      "ingress_a": {
+        "os": "Windows",
+        "udp": [
+          "127.0.0.1",
+          54725
+        ]
+      },
+      "ingress_b": {
+        "os": "Linux",
+        "udp": [
+          "172.18.175.25",
+          53059
+        ]
+      },
+      "validation_errors": [],
+      "false_switch": false,
+      "switch_attempted": false,
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "peer_ip": "127.0.0.1",
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        }
+      ],
+      "policy": "fixed",
+      "run": 2
+    },
+    {
+      "scenario": "hard_cut",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "echo_rtt_ms_by_sequence": [
+        401.287,
+        184.386,
+        371.156,
+        174.97,
+        170.646,
+        942.529,
+        170.86,
+        178.318,
+        142.447,
+        132.793
+      ],
+      "first_post_event_echo_ms": 942.547,
+      "application_echo_gap_ms": 942.609,
+      "error": null,
+      "route_before": {
+        "active_port": 54737,
+        "legs": [
+          {
+            "source_port": 54737,
+            "to_exit": 52,
+            "from_exit": 45
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 38,
+          "released": 38,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 38,
+          "released": 38,
+          "discarded_on_cut": 0
+        }
+      },
+      "route_after": {
+        "active_port": null,
+        "legs": [
+          {
+            "source_port": 54737,
+            "to_exit": 52,
+            "from_exit": 45
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 38,
+          "released": 38,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 38,
+          "released": 38,
+          "discarded_on_cut": 0
+        }
+      },
+      "route_change": {
+        "before_port": 54737,
+        "after_port": null
+      },
+      "b_before": {
+        "active_port": 54741,
+        "legs": [
+          {
+            "source_port": 54741,
+            "to_exit": 20,
+            "from_exit": 15
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 7,
+          "released": 7,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 7,
+          "released": 7,
+          "discarded_on_cut": 0
+        }
+      },
+      "b_after": {
+        "active_port": 54741,
+        "legs": [
+          {
+            "source_port": 54741,
+            "to_exit": 50,
+            "from_exit": 45
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 37,
+          "released": 37,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 37,
+          "released": 37,
+          "discarded_on_cut": 0
+        }
+      },
+      "client": {
+        "epoch": 2,
+        "upstream_acked": 10240,
+        "downstream_delivered": 10320,
+        "error": null,
+        "adaptive": true,
+        "suspect_floor_seconds": 0.025,
+        "suspect_seconds": 0.1510903671936603,
+        "confirm_floor_seconds": 0.48,
+        "rtt_samples": 5,
+        "standby_queries": 1,
+        "resume_attempts": 1,
+        "resume_retries": 0,
+        "events": [
+          {
+            "event": "attempt",
+            "epoch": 1,
+            "elapsed_ms": 0.557
+          },
+          {
+            "event": "attached",
+            "epoch": 1,
+            "elapsed_ms": 244.381,
+            "upstream_acked": 0
+          },
+          {
+            "event": "standby_query",
+            "epoch": 1,
+            "elapsed_ms": 1758.1,
+            "phase": "before",
+            "result": "unavailable",
+            "reason": "TimeoutError"
+          },
+          {
+            "event": "path_failed",
+            "epoch": 1,
+            "elapsed_ms": 2104.14,
+            "reason": "TimeoutError"
+          },
+          {
+            "event": "attempt",
+            "epoch": 2,
+            "elapsed_ms": 2104.288
+          },
+          {
+            "event": "resume_attempt",
+            "epoch": 2,
+            "elapsed_ms": 2226.021,
+            "attempt": 1,
+            "operation": "T"
+          },
+          {
+            "event": "attached",
+            "epoch": 2,
+            "elapsed_ms": 2300.451,
+            "upstream_acked": 5120
+          },
+          {
+            "event": "app_closed",
+            "epoch": 2,
+            "elapsed_ms": 3343.176
+          }
+        ]
+      },
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 39597,
+        "target_host": "172.18.175.25",
+        "target_port": 33475,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "6fac0a65-d90b-4d34-bd19-47f4c5e43c53",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "exit": {
+        "epoch": 2,
+        "attachments": [
+          1,
+          2
+        ],
+        "attach_sources": [
+          "172.18.160.1",
+          "172.18.175.25"
+        ],
+        "resume_rebinds": 0,
+        "resume_rebind_source": null,
+        "up_bytes": 10240,
+        "down_acked": 10320,
+        "down_bytes": 10320,
+        "terminal_reason": "client_close"
+      },
+      "startup_retries": [],
+      "link_profile": {
+        "name": "variable",
+        "seed": 20261113,
+        "paths": {
+          "A": {
+            "to_exit": {
+              "stream_seed": "20261113/A/to_exit",
+              "sampled_datagrams": 38,
+              "delayed_datagrams": 38,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 38
+            },
+            "from_exit": {
+              "stream_seed": "20261113/A/from_exit",
+              "sampled_datagrams": 39,
+              "delayed_datagrams": 38,
+              "dropped_datagrams": 1,
+              "forwarded_datagrams": 38
+            }
+          },
+          "B": {
+            "to_exit": {
+              "stream_seed": "20261113/B/to_exit",
+              "sampled_datagrams": 40,
+              "delayed_datagrams": 40,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 40
+            },
+            "from_exit": {
+              "stream_seed": "20261113/B/from_exit",
+              "sampled_datagrams": 39,
+              "delayed_datagrams": 39,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 38
+            }
+          }
+        }
+      },
+      "ingress_a": {
+        "os": "Windows",
+        "udp": [
+          "127.0.0.1",
+          54734
+        ]
+      },
+      "ingress_b": {
+        "os": "Linux",
+        "udp": [
+          "172.18.175.25",
+          39597
+        ]
+      },
+      "validation_errors": [],
+      "false_switch": null,
+      "switch_attempted": true,
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "peer_ip": "127.0.0.1",
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        }
+      ],
+      "policy": "adaptive",
+      "run": 2
+    },
+    {
+      "scenario": "hard_cut",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "echo_rtt_ms_by_sequence": [
+        390.324,
+        174.973,
+        200.113,
+        337.895,
+        170.183,
+        1017.629,
+        145.761,
+        162.291,
+        149.313,
+        193.22
+      ],
+      "first_post_event_echo_ms": 1017.645,
+      "application_echo_gap_ms": 1017.738,
+      "error": null,
+      "route_before": {
+        "active_port": 54306,
+        "legs": [
+          {
+            "source_port": 54306,
+            "to_exit": 49,
+            "from_exit": 46
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 33,
+          "released": 33,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 34,
+          "released": 34,
+          "discarded_on_cut": 0
+        }
+      },
+      "route_after": {
+        "active_port": null,
+        "legs": [
+          {
+            "source_port": 54306,
+            "to_exit": 49,
+            "from_exit": 46
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 33,
+          "released": 33,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 34,
+          "released": 34,
+          "discarded_on_cut": 0
+        }
+      },
+      "route_change": {
+        "before_port": 54306,
+        "after_port": null
+      },
+      "b_before": {
+        "active_port": 54310,
+        "legs": [
+          {
+            "source_port": 54310,
+            "to_exit": 15,
+            "from_exit": 15
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 6,
+          "released": 6,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 8,
+          "released": 8,
+          "discarded_on_cut": 0
+        }
+      },
+      "b_after": {
+        "active_port": 54310,
+        "legs": [
+          {
+            "source_port": 54310,
+            "to_exit": 39,
+            "from_exit": 39
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 30,
+          "released": 30,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 32,
+          "released": 32,
+          "discarded_on_cut": 0
+        }
+      },
+      "client": {
+        "epoch": 2,
+        "upstream_acked": 10240,
+        "downstream_delivered": 10320,
+        "error": null,
+        "adaptive": false,
+        "suspect_floor_seconds": 0.025,
+        "suspect_seconds": null,
+        "confirm_floor_seconds": 0.48,
+        "rtt_samples": 0,
+        "standby_queries": 0,
+        "resume_attempts": 1,
+        "resume_retries": 0,
+        "events": [
+          {
+            "event": "attempt",
+            "epoch": 1,
+            "elapsed_ms": 0.601
+          },
+          {
+            "event": "attached",
+            "epoch": 1,
+            "elapsed_ms": 240.581,
+            "upstream_acked": 0
+          },
+          {
+            "event": "path_failed",
+            "epoch": 1,
+            "elapsed_ms": 2075.528,
+            "reason": "TimeoutError"
+          },
+          {
+            "event": "attempt",
+            "epoch": 2,
+            "elapsed_ms": 2075.716
+          },
+          {
+            "event": "resume_attempt",
+            "epoch": 2,
+            "elapsed_ms": 2230.896,
+            "attempt": 1,
+            "operation": "T"
+          },
+          {
+            "event": "attached",
+            "epoch": 2,
+            "elapsed_ms": 2334.384,
+            "upstream_acked": 5120
+          },
+          {
+            "event": "app_closed",
+            "epoch": 2,
+            "elapsed_ms": 3406.684
+          }
+        ]
+      },
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 36996,
+        "target_host": "172.18.175.25",
+        "target_port": 38953,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "6fac0a65-d90b-4d34-bd19-47f4c5e43c53",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "exit": {
+        "epoch": 2,
+        "attachments": [
+          1,
+          2
+        ],
+        "attach_sources": [
+          "172.18.160.1",
+          "172.18.175.25"
+        ],
+        "resume_rebinds": 0,
+        "resume_rebind_source": null,
+        "up_bytes": 10240,
+        "down_acked": 10320,
+        "down_bytes": 10320,
+        "terminal_reason": "client_close"
+      },
+      "startup_retries": [],
+      "link_profile": {
+        "name": "variable",
+        "seed": 20261113,
+        "paths": {
+          "A": {
+            "to_exit": {
+              "stream_seed": "20261113/A/to_exit",
+              "sampled_datagrams": 33,
+              "delayed_datagrams": 33,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 33
+            },
+            "from_exit": {
+              "stream_seed": "20261113/A/from_exit",
+              "sampled_datagrams": 35,
+              "delayed_datagrams": 34,
+              "dropped_datagrams": 1,
+              "forwarded_datagrams": 34
+            }
+          },
+          "B": {
+            "to_exit": {
+              "stream_seed": "20261113/B/to_exit",
+              "sampled_datagrams": 33,
+              "delayed_datagrams": 33,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 33
+            },
+            "from_exit": {
+              "stream_seed": "20261113/B/from_exit",
+              "sampled_datagrams": 34,
+              "delayed_datagrams": 34,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 33
+            }
+          }
+        }
+      },
+      "ingress_a": {
+        "os": "Windows",
+        "udp": [
+          "127.0.0.1",
+          54303
+        ]
+      },
+      "ingress_b": {
+        "os": "Linux",
+        "udp": [
+          "172.18.175.25",
+          36996
+        ]
+      },
+      "validation_errors": [],
+      "false_switch": null,
+      "switch_attempted": true,
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "peer_ip": "127.0.0.1",
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        }
+      ],
+      "policy": "fixed",
+      "run": 2
+    },
+    {
+      "scenario": "healthy",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "echo_rtt_ms_by_sequence": [
+        387.428,
+        178.357,
+        158.028,
+        164.238,
+        209.31,
+        192.123,
+        189.929,
+        148.227,
+        221.393,
+        208.476
+      ],
+      "first_post_event_echo_ms": 192.127,
+      "application_echo_gap_ms": 192.174,
+      "error": null,
+      "route_before": {
+        "active_port": 52985,
+        "legs": [
+          {
+            "source_port": 52985,
+            "to_exit": 44,
+            "from_exit": 40
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 25,
+          "released": 25,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 26,
+          "released": 26,
+          "discarded_on_cut": 0
+        }
+      },
+      "route_after": {
+        "active_port": 52985,
+        "legs": [
+          {
+            "source_port": 52985,
+            "to_exit": 64,
+            "from_exit": 60
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 45,
+          "released": 45,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 46,
+          "released": 46,
+          "discarded_on_cut": 0
+        }
+      },
+      "route_change": null,
+      "b_before": {
+        "active_port": 56804,
+        "legs": [
+          {
+            "source_port": 56804,
+            "to_exit": 12,
+            "from_exit": 7
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 0,
+          "released": 0,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 0,
+          "released": 0,
+          "discarded_on_cut": 0
+        }
+      },
+      "b_after": {
+        "active_port": 56804,
+        "legs": [
+          {
+            "source_port": 56804,
+            "to_exit": 12,
+            "from_exit": 7
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 0,
+          "released": 0,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 0,
+          "released": 0,
+          "discarded_on_cut": 0
+        }
+      },
+      "client": {
+        "epoch": 1,
+        "upstream_acked": 10240,
+        "downstream_delivered": 10320,
+        "error": null,
+        "adaptive": false,
+        "suspect_floor_seconds": 0.025,
+        "suspect_seconds": null,
+        "confirm_floor_seconds": 0.48,
+        "rtt_samples": 0,
+        "standby_queries": 0,
+        "resume_attempts": 0,
+        "resume_retries": 0,
+        "events": [
+          {
+            "event": "attempt",
+            "epoch": 1,
+            "elapsed_ms": 0.548
+          },
+          {
+            "event": "attached",
+            "epoch": 1,
+            "elapsed_ms": 235.075,
+            "upstream_acked": 0
+          },
+          {
+            "event": "app_closed",
+            "epoch": 1,
+            "elapsed_ms": 2569.39
+          }
+        ]
+      },
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 52747,
+        "target_host": "172.18.175.25",
+        "target_port": 53365,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "6fac0a65-d90b-4d34-bd19-47f4c5e43c53",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "exit": {
+        "epoch": 1,
+        "attachments": [
+          1
+        ],
+        "attach_sources": [
+          "172.18.160.1"
+        ],
+        "resume_rebinds": 0,
+        "resume_rebind_source": null,
+        "up_bytes": 10240,
+        "down_acked": 10320,
+        "down_bytes": 10320,
+        "terminal_reason": "client_close"
+      },
+      "startup_retries": [],
+      "link_profile": {
+        "name": "variable",
+        "seed": 20261114,
+        "paths": {
+          "A": {
+            "to_exit": {
+              "stream_seed": "20261114/A/to_exit",
+              "sampled_datagrams": 48,
+              "delayed_datagrams": 48,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 47
+            },
+            "from_exit": {
+              "stream_seed": "20261114/A/from_exit",
+              "sampled_datagrams": 49,
+              "delayed_datagrams": 49,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 47
+            }
+          },
+          "B": {
+            "to_exit": {
+              "stream_seed": "20261114/B/to_exit",
+              "sampled_datagrams": 0,
+              "delayed_datagrams": 0,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 0
+            },
+            "from_exit": {
+              "stream_seed": "20261114/B/from_exit",
+              "sampled_datagrams": 0,
+              "delayed_datagrams": 0,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 0
+            }
+          }
+        }
+      },
+      "ingress_a": {
+        "os": "Windows",
+        "udp": [
+          "127.0.0.1",
+          52982
+        ]
+      },
+      "ingress_b": {
+        "os": "Linux",
+        "udp": [
+          "172.18.175.25",
+          52747
+        ]
+      },
+      "validation_errors": [],
+      "false_switch": false,
+      "switch_attempted": false,
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "peer_ip": "127.0.0.1",
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        }
+      ],
+      "policy": "fixed",
+      "run": 3
+    },
+    {
+      "scenario": "healthy",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "echo_rtt_ms_by_sequence": [
+        428.567,
+        144.797,
+        176.578,
+        157.935,
+        185.83,
+        190.504,
+        164.937,
+        173.189,
+        211.34,
+        183.847
+      ],
+      "first_post_event_echo_ms": 190.508,
+      "application_echo_gap_ms": 190.587,
+      "error": null,
+      "route_before": {
+        "active_port": 60177,
+        "legs": [
+          {
+            "source_port": 60177,
+            "to_exit": 43,
+            "from_exit": 38
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 30,
+          "released": 30,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 29,
+          "released": 29,
+          "discarded_on_cut": 0
+        }
+      },
+      "route_after": {
+        "active_port": 60177,
+        "legs": [
+          {
+            "source_port": 60177,
+            "to_exit": 63,
+            "from_exit": 58
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 50,
+          "released": 50,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 49,
+          "released": 49,
+          "discarded_on_cut": 0
+        }
+      },
+      "route_change": null,
+      "b_before": {
+        "active_port": 60181,
+        "legs": [
+          {
+            "source_port": 60181,
+            "to_exit": 21,
+            "from_exit": 16
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 11,
+          "released": 11,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 11,
+          "released": 11,
+          "discarded_on_cut": 0
+        }
+      },
+      "b_after": {
+        "active_port": 60181,
+        "legs": [
+          {
+            "source_port": 60181,
+            "to_exit": 21,
+            "from_exit": 16
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 11,
+          "released": 11,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 11,
+          "released": 11,
+          "discarded_on_cut": 0
+        }
+      },
+      "client": {
+        "epoch": 1,
+        "upstream_acked": 10240,
+        "downstream_delivered": 10320,
+        "error": null,
+        "adaptive": true,
+        "suspect_floor_seconds": 0.025,
+        "suspect_seconds": 0.13232716155022142,
+        "confirm_floor_seconds": 0.48,
+        "rtt_samples": 10,
+        "standby_queries": 0,
+        "resume_attempts": 0,
+        "resume_retries": 0,
+        "events": [
+          {
+            "event": "attempt",
+            "epoch": 1,
+            "elapsed_ms": 0.538
+          },
+          {
+            "event": "attached",
+            "epoch": 1,
+            "elapsed_ms": 265.489,
+            "upstream_acked": 0
+          },
+          {
+            "event": "app_closed",
+            "epoch": 1,
+            "elapsed_ms": 2492.288
+          }
+        ]
+      },
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 42613,
+        "target_host": "172.18.175.25",
+        "target_port": 36995,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "6fac0a65-d90b-4d34-bd19-47f4c5e43c53",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "exit": {
+        "epoch": 1,
+        "attachments": [
+          1
+        ],
+        "attach_sources": [
+          "172.18.160.1"
+        ],
+        "resume_rebinds": 0,
+        "resume_rebind_source": null,
+        "up_bytes": 10240,
+        "down_acked": 10320,
+        "down_bytes": 10320,
+        "terminal_reason": "client_close"
+      },
+      "startup_retries": [],
+      "link_profile": {
+        "name": "variable",
+        "seed": 20261114,
+        "paths": {
+          "A": {
+            "to_exit": {
+              "stream_seed": "20261114/A/to_exit",
+              "sampled_datagrams": 53,
+              "delayed_datagrams": 53,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 53
+            },
+            "from_exit": {
+              "stream_seed": "20261114/A/from_exit",
+              "sampled_datagrams": 51,
+              "delayed_datagrams": 51,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 50
+            }
+          },
+          "B": {
+            "to_exit": {
+              "stream_seed": "20261114/B/to_exit",
+              "sampled_datagrams": 11,
+              "delayed_datagrams": 11,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 11
+            },
+            "from_exit": {
+              "stream_seed": "20261114/B/from_exit",
+              "sampled_datagrams": 11,
+              "delayed_datagrams": 11,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 11
+            }
+          }
+        }
+      },
+      "ingress_a": {
+        "os": "Windows",
+        "udp": [
+          "127.0.0.1",
+          60174
+        ]
+      },
+      "ingress_b": {
+        "os": "Linux",
+        "udp": [
+          "172.18.175.25",
+          42613
+        ]
+      },
+      "validation_errors": [],
+      "false_switch": false,
+      "switch_attempted": false,
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "peer_ip": "127.0.0.1",
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        }
+      ],
+      "policy": "adaptive",
+      "run": 3
+    },
+    {
+      "scenario": "hard_cut",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "echo_rtt_ms_by_sequence": [
+        400.649,
+        151.136,
+        177.957,
+        180.758,
+        149.338,
+        1033.298,
+        191.559,
+        404.067,
+        192.191,
+        183.554
+      ],
+      "first_post_event_echo_ms": 1033.314,
+      "application_echo_gap_ms": 1033.391,
+      "error": null,
+      "route_before": {
+        "active_port": 61947,
+        "legs": [
+          {
+            "source_port": 61947,
+            "to_exit": 46,
+            "from_exit": 45
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 31,
+          "released": 31,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 33,
+          "released": 33,
+          "discarded_on_cut": 0
+        }
+      },
+      "route_after": {
+        "active_port": null,
+        "legs": [
+          {
+            "source_port": 61947,
+            "to_exit": 46,
+            "from_exit": 45
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 31,
+          "released": 31,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 33,
+          "released": 33,
+          "discarded_on_cut": 0
+        }
+      },
+      "route_change": {
+        "before_port": 61947,
+        "after_port": null
+      },
+      "b_before": {
+        "active_port": 61951,
+        "legs": [
+          {
+            "source_port": 61951,
+            "to_exit": 12,
+            "from_exit": 7
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 0,
+          "released": 0,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 0,
+          "released": 0,
+          "discarded_on_cut": 0
+        }
+      },
+      "b_after": {
+        "active_port": 61951,
+        "legs": [
+          {
+            "source_port": 61951,
+            "to_exit": 52,
+            "from_exit": 45
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 40,
+          "released": 40,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 38,
+          "released": 38,
+          "discarded_on_cut": 0
+        }
+      },
+      "client": {
+        "epoch": 2,
+        "upstream_acked": 10240,
+        "downstream_delivered": 10320,
+        "error": null,
+        "adaptive": false,
+        "suspect_floor_seconds": 0.025,
+        "suspect_seconds": null,
+        "confirm_floor_seconds": 0.48,
+        "rtt_samples": 0,
+        "standby_queries": 0,
+        "resume_attempts": 1,
+        "resume_retries": 0,
+        "events": [
+          {
+            "event": "attempt",
+            "epoch": 1,
+            "elapsed_ms": 0.613
+          },
+          {
+            "event": "attached",
+            "epoch": 1,
+            "elapsed_ms": 261.702,
+            "upstream_acked": 0
+          },
+          {
+            "event": "path_failed",
+            "epoch": 1,
+            "elapsed_ms": 1879.764,
+            "reason": "TimeoutError"
+          },
+          {
+            "event": "attempt",
+            "epoch": 2,
+            "elapsed_ms": 1879.918
+          },
+          {
+            "event": "resume_attempt",
+            "epoch": 2,
+            "elapsed_ms": 2048.773,
+            "attempt": 1,
+            "operation": "T"
+          },
+          {
+            "event": "attached",
+            "epoch": 2,
+            "elapsed_ms": 2148.685,
+            "upstream_acked": 5120
+          },
+          {
+            "event": "app_closed",
+            "epoch": 2,
+            "elapsed_ms": 3568.827
+          }
+        ]
+      },
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 44774,
+        "target_host": "172.18.175.25",
+        "target_port": 60239,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "6fac0a65-d90b-4d34-bd19-47f4c5e43c53",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "exit": {
+        "epoch": 2,
+        "attachments": [
+          1,
+          2
+        ],
+        "attach_sources": [
+          "172.18.160.1",
+          "172.18.175.25"
+        ],
+        "resume_rebinds": 0,
+        "resume_rebind_source": null,
+        "up_bytes": 10240,
+        "down_acked": 10320,
+        "down_bytes": 10320,
+        "terminal_reason": "client_close"
+      },
+      "startup_retries": [],
+      "link_profile": {
+        "name": "variable",
+        "seed": 20261114,
+        "paths": {
+          "A": {
+            "to_exit": {
+              "stream_seed": "20261114/A/to_exit",
+              "sampled_datagrams": 31,
+              "delayed_datagrams": 31,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 31
+            },
+            "from_exit": {
+              "stream_seed": "20261114/A/from_exit",
+              "sampled_datagrams": 33,
+              "delayed_datagrams": 33,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 33
+            }
+          },
+          "B": {
+            "to_exit": {
+              "stream_seed": "20261114/B/to_exit",
+              "sampled_datagrams": 44,
+              "delayed_datagrams": 43,
+              "dropped_datagrams": 1,
+              "forwarded_datagrams": 43
+            },
+            "from_exit": {
+              "stream_seed": "20261114/B/from_exit",
+              "sampled_datagrams": 42,
+              "delayed_datagrams": 41,
+              "dropped_datagrams": 1,
+              "forwarded_datagrams": 39
+            }
+          }
+        }
+      },
+      "ingress_a": {
+        "os": "Windows",
+        "udp": [
+          "127.0.0.1",
+          61944
+        ]
+      },
+      "ingress_b": {
+        "os": "Linux",
+        "udp": [
+          "172.18.175.25",
+          44774
+        ]
+      },
+      "validation_errors": [],
+      "false_switch": null,
+      "switch_attempted": true,
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "peer_ip": "127.0.0.1",
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        }
+      ],
+      "policy": "fixed",
+      "run": 3
+    },
+    {
+      "scenario": "hard_cut",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "echo_rtt_ms_by_sequence": [
+        405.972,
+        195.322,
+        162.516,
+        175.045,
+        133.229,
+        1017.653,
+        183.175,
+        316.508,
+        170.836,
+        166.684
+      ],
+      "first_post_event_echo_ms": 1017.67,
+      "application_echo_gap_ms": 1017.754,
+      "error": null,
+      "route_before": {
+        "active_port": 60625,
+        "legs": [
+          {
+            "source_port": 60625,
+            "to_exit": 48,
+            "from_exit": 42
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 35,
+          "released": 35,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 34,
+          "released": 34,
+          "discarded_on_cut": 0
+        }
+      },
+      "route_after": {
+        "active_port": null,
+        "legs": [
+          {
+            "source_port": 60625,
+            "to_exit": 48,
+            "from_exit": 42
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 35,
+          "released": 35,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 34,
+          "released": 34,
+          "discarded_on_cut": 0
+        }
+      },
+      "route_change": {
+        "before_port": 60625,
+        "after_port": null
+      },
+      "b_before": {
+        "active_port": 60629,
+        "legs": [
+          {
+            "source_port": 60629,
+            "to_exit": 20,
+            "from_exit": 16
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 7,
+          "released": 7,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 7,
+          "released": 7,
+          "discarded_on_cut": 0
+        }
+      },
+      "b_after": {
+        "active_port": 60629,
+        "legs": [
+          {
+            "source_port": 60629,
+            "to_exit": 50,
+            "from_exit": 45
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 37,
+          "released": 37,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 36,
+          "released": 36,
+          "discarded_on_cut": 0
+        }
+      },
+      "client": {
+        "epoch": 2,
+        "upstream_acked": 10240,
+        "downstream_delivered": 10320,
+        "error": null,
+        "adaptive": true,
+        "suspect_floor_seconds": 0.025,
+        "suspect_seconds": 0.13797314374671998,
+        "confirm_floor_seconds": 0.48,
+        "rtt_samples": 5,
+        "standby_queries": 1,
+        "resume_attempts": 1,
+        "resume_retries": 0,
+        "events": [
+          {
+            "event": "attempt",
+            "epoch": 1,
+            "elapsed_ms": 0.693
+          },
+          {
+            "event": "attached",
+            "epoch": 1,
+            "elapsed_ms": 268.662,
+            "upstream_acked": 0
+          },
+          {
+            "event": "standby_query",
+            "epoch": 1,
+            "elapsed_ms": 1515.454,
+            "phase": "before",
+            "result": "unavailable",
+            "reason": "TimeoutError"
+          },
+          {
+            "event": "path_failed",
+            "epoch": 1,
+            "elapsed_ms": 1874.004,
+            "reason": "TimeoutError"
+          },
+          {
+            "event": "attempt",
+            "epoch": 2,
+            "elapsed_ms": 1874.163
+          },
+          {
+            "event": "resume_attempt",
+            "epoch": 2,
+            "elapsed_ms": 2045.887,
+            "attempt": 1,
+            "operation": "T"
+          },
+          {
+            "event": "attached",
+            "epoch": 2,
+            "elapsed_ms": 2133.041,
+            "upstream_acked": 5120
+          },
+          {
+            "event": "app_closed",
+            "epoch": 2,
+            "elapsed_ms": 3404.983
+          }
+        ]
+      },
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 34588,
+        "target_host": "172.18.175.25",
+        "target_port": 50685,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "6fac0a65-d90b-4d34-bd19-47f4c5e43c53",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "exit": {
+        "epoch": 2,
+        "attachments": [
+          1,
+          2
+        ],
+        "attach_sources": [
+          "172.18.160.1",
+          "172.18.175.25"
+        ],
+        "resume_rebinds": 0,
+        "resume_rebind_source": null,
+        "up_bytes": 10240,
+        "down_acked": 10320,
+        "down_bytes": 10320,
+        "terminal_reason": "client_close"
+      },
+      "startup_retries": [],
+      "link_profile": {
+        "name": "variable",
+        "seed": 20261114,
+        "paths": {
+          "A": {
+            "to_exit": {
+              "stream_seed": "20261114/A/to_exit",
+              "sampled_datagrams": 35,
+              "delayed_datagrams": 35,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 35
+            },
+            "from_exit": {
+              "stream_seed": "20261114/A/from_exit",
+              "sampled_datagrams": 34,
+              "delayed_datagrams": 34,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 34
+            }
+          },
+          "B": {
+            "to_exit": {
+              "stream_seed": "20261114/B/to_exit",
+              "sampled_datagrams": 41,
+              "delayed_datagrams": 40,
+              "dropped_datagrams": 1,
+              "forwarded_datagrams": 39
+            },
+            "from_exit": {
+              "stream_seed": "20261114/B/from_exit",
+              "sampled_datagrams": 40,
+              "delayed_datagrams": 39,
+              "dropped_datagrams": 1,
+              "forwarded_datagrams": 37
+            }
+          }
+        }
+      },
+      "ingress_a": {
+        "os": "Windows",
+        "udp": [
+          "127.0.0.1",
+          60622
+        ]
+      },
+      "ingress_b": {
+        "os": "Linux",
+        "udp": [
+          "172.18.175.25",
+          34588
+        ]
+      },
+      "validation_errors": [],
+      "false_switch": null,
+      "switch_attempted": true,
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "peer_ip": "127.0.0.1",
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        }
+      ],
+      "policy": "adaptive",
+      "run": 3
+    },
+    {
+      "scenario": "healthy",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "echo_rtt_ms_by_sequence": [
+        367.22,
+        195.114,
+        189.284,
+        186.494,
+        377.321,
+        243.327,
+        173.201,
+        204.313,
+        182.32,
+        188.124
+      ],
+      "first_post_event_echo_ms": 243.331,
+      "application_echo_gap_ms": 243.405,
+      "error": null,
+      "route_before": {
+        "active_port": 52550,
+        "legs": [
+          {
+            "source_port": 52550,
+            "to_exit": 45,
+            "from_exit": 41
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 28,
+          "released": 28,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 29,
+          "released": 29,
+          "discarded_on_cut": 0
+        }
+      },
+      "route_after": {
+        "active_port": 52550,
+        "legs": [
+          {
+            "source_port": 52550,
+            "to_exit": 65,
+            "from_exit": 61
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 48,
+          "released": 48,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 49,
+          "released": 49,
+          "discarded_on_cut": 0
+        }
+      },
+      "route_change": null,
+      "b_before": {
+        "active_port": 52554,
+        "legs": [
+          {
+            "source_port": 52554,
+            "to_exit": 25,
+            "from_exit": 19
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 16,
+          "released": 16,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 1,
+          "delayed_by_policy": 0,
+          "enqueued": 15,
+          "released": 14,
+          "discarded_on_cut": 0
+        }
+      },
+      "b_after": {
+        "active_port": 52554,
+        "legs": [
+          {
+            "source_port": 52554,
+            "to_exit": 26,
+            "from_exit": 20
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 17,
+          "released": 17,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 15,
+          "released": 15,
+          "discarded_on_cut": 0
+        }
+      },
+      "client": {
+        "epoch": 1,
+        "upstream_acked": 10240,
+        "downstream_delivered": 10320,
+        "error": null,
+        "adaptive": true,
+        "suspect_floor_seconds": 0.025,
+        "suspect_seconds": 0.10944999188541685,
+        "confirm_floor_seconds": 0.48,
+        "rtt_samples": 10,
+        "standby_queries": 1,
+        "resume_attempts": 0,
+        "resume_retries": 0,
+        "events": [
+          {
+            "event": "attempt",
+            "epoch": 1,
+            "elapsed_ms": 0.536
+          },
+          {
+            "event": "attached",
+            "epoch": 1,
+            "elapsed_ms": 239.849,
+            "upstream_acked": 0
+          },
+          {
+            "event": "standby_query",
+            "epoch": 1,
+            "elapsed_ms": 1353.287,
+            "phase": "before",
+            "result": "unavailable",
+            "reason": "TimeoutError"
+          },
+          {
+            "event": "app_closed",
+            "epoch": 1,
+            "elapsed_ms": 2821.356
+          }
+        ]
+      },
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 49932,
+        "target_host": "172.18.175.25",
+        "target_port": 51607,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "6fac0a65-d90b-4d34-bd19-47f4c5e43c53",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "exit": {
+        "epoch": 1,
+        "attachments": [
+          1
+        ],
+        "attach_sources": [
+          "172.18.160.1"
+        ],
+        "resume_rebinds": 0,
+        "resume_rebind_source": null,
+        "up_bytes": 10240,
+        "down_acked": 10320,
+        "down_bytes": 10320,
+        "terminal_reason": "client_close"
+      },
+      "startup_retries": [],
+      "link_profile": {
+        "name": "variable",
+        "seed": 20261115,
+        "paths": {
+          "A": {
+            "to_exit": {
+              "stream_seed": "20261115/A/to_exit",
+              "sampled_datagrams": 51,
+              "delayed_datagrams": 51,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 51
+            },
+            "from_exit": {
+              "stream_seed": "20261115/A/from_exit",
+              "sampled_datagrams": 52,
+              "delayed_datagrams": 51,
+              "dropped_datagrams": 1,
+              "forwarded_datagrams": 50
+            }
+          },
+          "B": {
+            "to_exit": {
+              "stream_seed": "20261115/B/to_exit",
+              "sampled_datagrams": 17,
+              "delayed_datagrams": 17,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 17
+            },
+            "from_exit": {
+              "stream_seed": "20261115/B/from_exit",
+              "sampled_datagrams": 15,
+              "delayed_datagrams": 15,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 15
+            }
+          }
+        }
+      },
+      "ingress_a": {
+        "os": "Windows",
+        "udp": [
+          "127.0.0.1",
+          52547
+        ]
+      },
+      "ingress_b": {
+        "os": "Linux",
+        "udp": [
+          "172.18.175.25",
+          49932
+        ]
+      },
+      "validation_errors": [],
+      "false_switch": false,
+      "switch_attempted": false,
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "peer_ip": "127.0.0.1",
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        }
+      ],
+      "policy": "adaptive",
+      "run": 4
+    },
+    {
+      "scenario": "healthy",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "echo_rtt_ms_by_sequence": [
+        405.891,
+        162.074,
+        402.462,
+        206.025,
+        182.204,
+        246.785,
+        195.745,
+        170.658,
+        179.166,
+        182.571
+      ],
+      "first_post_event_echo_ms": 246.789,
+      "application_echo_gap_ms": 246.882,
+      "error": null,
+      "route_before": {
+        "active_port": 64794,
+        "legs": [
+          {
+            "source_port": 64794,
+            "to_exit": 48,
+            "from_exit": 46
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 34,
+          "released": 34,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 35,
+          "released": 35,
+          "discarded_on_cut": 0
+        }
+      },
+      "route_after": {
+        "active_port": 64794,
+        "legs": [
+          {
+            "source_port": 64794,
+            "to_exit": 68,
+            "from_exit": 66
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 54,
+          "released": 54,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 55,
+          "released": 55,
+          "discarded_on_cut": 0
+        }
+      },
+      "route_change": null,
+      "b_before": {
+        "active_port": 64798,
+        "legs": [
+          {
+            "source_port": 64798,
+            "to_exit": 20,
+            "from_exit": 16
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 11,
+          "released": 11,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 11,
+          "released": 11,
+          "discarded_on_cut": 0
+        }
+      },
+      "b_after": {
+        "active_port": 64798,
+        "legs": [
+          {
+            "source_port": 64798,
+            "to_exit": 20,
+            "from_exit": 16
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 11,
+          "released": 11,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 11,
+          "released": 11,
+          "discarded_on_cut": 0
+        }
+      },
+      "client": {
+        "epoch": 1,
+        "upstream_acked": 10240,
+        "downstream_delivered": 10320,
+        "error": null,
+        "adaptive": false,
+        "suspect_floor_seconds": 0.025,
+        "suspect_seconds": null,
+        "confirm_floor_seconds": 0.48,
+        "rtt_samples": 0,
+        "standby_queries": 0,
+        "resume_attempts": 0,
+        "resume_retries": 0,
+        "events": [
+          {
+            "event": "attempt",
+            "epoch": 1,
+            "elapsed_ms": 0.624
+          },
+          {
+            "event": "attached",
+            "epoch": 1,
+            "elapsed_ms": 235.171,
+            "upstream_acked": 0
+          },
+          {
+            "event": "app_closed",
+            "epoch": 1,
+            "elapsed_ms": 2804.17
+          }
+        ]
+      },
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 46566,
+        "target_host": "172.18.175.25",
+        "target_port": 35921,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "6fac0a65-d90b-4d34-bd19-47f4c5e43c53",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "exit": {
+        "epoch": 1,
+        "attachments": [
+          1
+        ],
+        "attach_sources": [
+          "172.18.160.1"
+        ],
+        "resume_rebinds": 0,
+        "resume_rebind_source": null,
+        "up_bytes": 10240,
+        "down_acked": 10320,
+        "down_bytes": 10320,
+        "terminal_reason": "client_close"
+      },
+      "startup_retries": [],
+      "link_profile": {
+        "name": "variable",
+        "seed": 20261115,
+        "paths": {
+          "A": {
+            "to_exit": {
+              "stream_seed": "20261115/A/to_exit",
+              "sampled_datagrams": 57,
+              "delayed_datagrams": 57,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 57
+            },
+            "from_exit": {
+              "stream_seed": "20261115/A/from_exit",
+              "sampled_datagrams": 58,
+              "delayed_datagrams": 57,
+              "dropped_datagrams": 1,
+              "forwarded_datagrams": 56
+            }
+          },
+          "B": {
+            "to_exit": {
+              "stream_seed": "20261115/B/to_exit",
+              "sampled_datagrams": 11,
+              "delayed_datagrams": 11,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 11
+            },
+            "from_exit": {
+              "stream_seed": "20261115/B/from_exit",
+              "sampled_datagrams": 11,
+              "delayed_datagrams": 11,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 11
+            }
+          }
+        }
+      },
+      "ingress_a": {
+        "os": "Windows",
+        "udp": [
+          "127.0.0.1",
+          59082
+        ]
+      },
+      "ingress_b": {
+        "os": "Linux",
+        "udp": [
+          "172.18.175.25",
+          46566
+        ]
+      },
+      "validation_errors": [],
+      "false_switch": false,
+      "switch_attempted": false,
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "peer_ip": "127.0.0.1",
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        }
+      ],
+      "policy": "fixed",
+      "run": 4
+    },
+    {
+      "scenario": "hard_cut",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "echo_rtt_ms_by_sequence": [
+        380.346,
+        170.519,
+        154.269,
+        397.649,
+        233.515,
+        961.607,
+        166.597,
+        187.978,
+        157.657,
+        191.628
+      ],
+      "first_post_event_echo_ms": 961.623,
+      "application_echo_gap_ms": 961.708,
+      "error": null,
+      "route_before": {
+        "active_port": 59149,
+        "legs": [
+          {
+            "source_port": 59149,
+            "to_exit": 44,
+            "from_exit": 41
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 29,
+          "released": 29,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 31,
+          "released": 31,
+          "discarded_on_cut": 0
+        }
+      },
+      "route_after": {
+        "active_port": null,
+        "legs": [
+          {
+            "source_port": 59149,
+            "to_exit": 44,
+            "from_exit": 41
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 29,
+          "released": 29,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 31,
+          "released": 31,
+          "discarded_on_cut": 0
+        }
+      },
+      "route_change": {
+        "before_port": 59149,
+        "after_port": null
+      },
+      "b_before": {
+        "active_port": 59153,
+        "legs": [
+          {
+            "source_port": 59153,
+            "to_exit": 20,
+            "from_exit": 14
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 8,
+          "released": 8,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 8,
+          "released": 8,
+          "discarded_on_cut": 0
+        }
+      },
+      "b_after": {
+        "active_port": 59153,
+        "legs": [
+          {
+            "source_port": 59153,
+            "to_exit": 49,
+            "from_exit": 43
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 37,
+          "released": 37,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 37,
+          "released": 37,
+          "discarded_on_cut": 0
+        }
+      },
+      "client": {
+        "epoch": 2,
+        "upstream_acked": 10240,
+        "downstream_delivered": 10320,
+        "error": null,
+        "adaptive": true,
+        "suspect_floor_seconds": 0.025,
+        "suspect_seconds": 0.15435944994140982,
+        "confirm_floor_seconds": 0.48,
+        "rtt_samples": 5,
+        "standby_queries": 1,
+        "resume_attempts": 1,
+        "resume_retries": 0,
+        "events": [
+          {
+            "event": "attempt",
+            "epoch": 1,
+            "elapsed_ms": 0.729
+          },
+          {
+            "event": "attached",
+            "epoch": 1,
+            "elapsed_ms": 235.009,
+            "upstream_acked": 0
+          },
+          {
+            "event": "standby_query",
+            "epoch": 1,
+            "elapsed_ms": 1795.271,
+            "phase": "before",
+            "result": "unavailable",
+            "reason": "TimeoutError"
+          },
+          {
+            "event": "path_failed",
+            "epoch": 1,
+            "elapsed_ms": 2140.862,
+            "reason": "TimeoutError"
+          },
+          {
+            "event": "attempt",
+            "epoch": 2,
+            "elapsed_ms": 2141.03
+          },
+          {
+            "event": "resume_attempt",
+            "epoch": 2,
+            "elapsed_ms": 2292.088,
+            "attempt": 1,
+            "operation": "T"
+          },
+          {
+            "event": "attached",
+            "epoch": 2,
+            "elapsed_ms": 2358.026,
+            "upstream_acked": 5120
+          },
+          {
+            "event": "app_closed",
+            "epoch": 2,
+            "elapsed_ms": 3467.556
+          }
+        ]
+      },
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 48692,
+        "target_host": "172.18.175.25",
+        "target_port": 41037,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "6fac0a65-d90b-4d34-bd19-47f4c5e43c53",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "exit": {
+        "epoch": 2,
+        "attachments": [
+          1,
+          2
+        ],
+        "attach_sources": [
+          "172.18.160.1",
+          "172.18.175.25"
+        ],
+        "resume_rebinds": 0,
+        "resume_rebind_source": null,
+        "up_bytes": 10240,
+        "down_acked": 10320,
+        "down_bytes": 10320,
+        "terminal_reason": "client_close"
+      },
+      "startup_retries": [],
+      "link_profile": {
+        "name": "variable",
+        "seed": 20261115,
+        "paths": {
+          "A": {
+            "to_exit": {
+              "stream_seed": "20261115/A/to_exit",
+              "sampled_datagrams": 29,
+              "delayed_datagrams": 29,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 29
+            },
+            "from_exit": {
+              "stream_seed": "20261115/A/from_exit",
+              "sampled_datagrams": 32,
+              "delayed_datagrams": 31,
+              "dropped_datagrams": 1,
+              "forwarded_datagrams": 31
+            }
+          },
+          "B": {
+            "to_exit": {
+              "stream_seed": "20261115/B/to_exit",
+              "sampled_datagrams": 40,
+              "delayed_datagrams": 40,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 40
+            },
+            "from_exit": {
+              "stream_seed": "20261115/B/from_exit",
+              "sampled_datagrams": 39,
+              "delayed_datagrams": 39,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 38
+            }
+          }
+        }
+      },
+      "ingress_a": {
+        "os": "Windows",
+        "udp": [
+          "127.0.0.1",
+          53523
+        ]
+      },
+      "ingress_b": {
+        "os": "Linux",
+        "udp": [
+          "172.18.175.25",
+          48692
+        ]
+      },
+      "validation_errors": [],
+      "false_switch": null,
+      "switch_attempted": true,
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "peer_ip": "127.0.0.1",
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        }
+      ],
+      "policy": "adaptive",
+      "run": 4
+    },
+    {
+      "scenario": "hard_cut",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "echo_rtt_ms_by_sequence": [
+        400.522,
+        198.295,
+        419.879,
+        131.834,
+        179.225,
+        975.858,
+        153.878,
+        216.572,
+        195.83,
+        161.845
+      ],
+      "first_post_event_echo_ms": 975.88,
+      "application_echo_gap_ms": 975.976,
+      "error": null,
+      "route_before": {
+        "active_port": 62923,
+        "legs": [
+          {
+            "source_port": 62923,
+            "to_exit": 50,
+            "from_exit": 44
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 38,
+          "released": 38,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 37,
+          "released": 37,
+          "discarded_on_cut": 0
+        }
+      },
+      "route_after": {
+        "active_port": null,
+        "legs": [
+          {
+            "source_port": 62923,
+            "to_exit": 50,
+            "from_exit": 44
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 38,
+          "released": 38,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 37,
+          "released": 37,
+          "discarded_on_cut": 0
+        }
+      },
+      "route_change": {
+        "before_port": 62923,
+        "after_port": null
+      },
+      "b_before": {
+        "active_port": 62927,
+        "legs": [
+          {
+            "source_port": 62927,
+            "to_exit": 14,
+            "from_exit": 7
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 0,
+          "released": 0,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 0,
+          "released": 0,
+          "discarded_on_cut": 0
+        }
+      },
+      "b_after": {
+        "active_port": 62927,
+        "legs": [
+          {
+            "source_port": 62927,
+            "to_exit": 50,
+            "from_exit": 41
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 36,
+          "released": 36,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 34,
+          "released": 34,
+          "discarded_on_cut": 0
+        }
+      },
+      "client": {
+        "epoch": 2,
+        "upstream_acked": 10240,
+        "downstream_delivered": 10320,
+        "error": null,
+        "adaptive": false,
+        "suspect_floor_seconds": 0.025,
+        "suspect_seconds": null,
+        "confirm_floor_seconds": 0.48,
+        "rtt_samples": 0,
+        "standby_queries": 0,
+        "resume_attempts": 1,
+        "resume_retries": 0,
+        "events": [
+          {
+            "event": "attempt",
+            "epoch": 1,
+            "elapsed_ms": 0.633
+          },
+          {
+            "event": "attached",
+            "epoch": 1,
+            "elapsed_ms": 248.607,
+            "upstream_acked": 0
+          },
+          {
+            "event": "path_failed",
+            "epoch": 1,
+            "elapsed_ms": 2142.503,
+            "reason": "TimeoutError"
+          },
+          {
+            "event": "attempt",
+            "epoch": 2,
+            "elapsed_ms": 2142.682
+          },
+          {
+            "event": "resume_attempt",
+            "epoch": 2,
+            "elapsed_ms": 2293.854,
+            "attempt": 1,
+            "operation": "T"
+          },
+          {
+            "event": "attached",
+            "epoch": 2,
+            "elapsed_ms": 2372.215,
+            "upstream_acked": 5120
+          },
+          {
+            "event": "app_closed",
+            "epoch": 2,
+            "elapsed_ms": 3531.759
+          }
+        ]
+      },
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 40391,
+        "target_host": "172.18.175.25",
+        "target_port": 49775,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "6fac0a65-d90b-4d34-bd19-47f4c5e43c53",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "exit": {
+        "epoch": 2,
+        "attachments": [
+          1,
+          2
+        ],
+        "attach_sources": [
+          "172.18.160.1",
+          "172.18.175.25"
+        ],
+        "resume_rebinds": 0,
+        "resume_rebind_source": null,
+        "up_bytes": 10240,
+        "down_acked": 10320,
+        "down_bytes": 10320,
+        "terminal_reason": "client_close"
+      },
+      "startup_retries": [],
+      "link_profile": {
+        "name": "variable",
+        "seed": 20261115,
+        "paths": {
+          "A": {
+            "to_exit": {
+              "stream_seed": "20261115/A/to_exit",
+              "sampled_datagrams": 38,
+              "delayed_datagrams": 38,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 38
+            },
+            "from_exit": {
+              "stream_seed": "20261115/A/from_exit",
+              "sampled_datagrams": 38,
+              "delayed_datagrams": 37,
+              "dropped_datagrams": 1,
+              "forwarded_datagrams": 37
+            }
+          },
+          "B": {
+            "to_exit": {
+              "stream_seed": "20261115/B/to_exit",
+              "sampled_datagrams": 39,
+              "delayed_datagrams": 39,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 39
+            },
+            "from_exit": {
+              "stream_seed": "20261115/B/from_exit",
+              "sampled_datagrams": 36,
+              "delayed_datagrams": 36,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 35
+            }
+          }
+        }
+      },
+      "ingress_a": {
+        "os": "Windows",
+        "udp": [
+          "127.0.0.1",
+          62920
+        ]
+      },
+      "ingress_b": {
+        "os": "Linux",
+        "udp": [
+          "172.18.175.25",
+          40391
+        ]
+      },
+      "validation_errors": [],
+      "false_switch": null,
+      "switch_attempted": true,
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "peer_ip": "127.0.0.1",
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        }
+      ],
+      "policy": "fixed",
+      "run": 4
+    },
+    {
+      "scenario": "healthy",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "echo_rtt_ms_by_sequence": [
+        366.797,
+        186.817,
+        201.72,
+        161.641,
+        182.16,
+        243.277,
+        201.076,
+        162.152,
+        169.579,
+        186.58
+      ],
+      "first_post_event_echo_ms": 243.281,
+      "application_echo_gap_ms": 243.328,
+      "error": null,
+      "route_before": {
+        "active_port": 50765,
+        "legs": [
+          {
+            "source_port": 50765,
+            "to_exit": 52,
+            "from_exit": 49
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 37,
+          "released": 37,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 39,
+          "released": 39,
+          "discarded_on_cut": 0
+        }
+      },
+      "route_after": {
+        "active_port": 50765,
+        "legs": [
+          {
+            "source_port": 50765,
+            "to_exit": 72,
+            "from_exit": 69
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 57,
+          "released": 57,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 59,
+          "released": 59,
+          "discarded_on_cut": 0
+        }
+      },
+      "route_change": null,
+      "b_before": {
+        "active_port": 50769,
+        "legs": [
+          {
+            "source_port": 50769,
+            "to_exit": 25,
+            "from_exit": 19
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 14,
+          "released": 14,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 12,
+          "released": 12,
+          "discarded_on_cut": 0
+        }
+      },
+      "b_after": {
+        "active_port": 50769,
+        "legs": [
+          {
+            "source_port": 50769,
+            "to_exit": 25,
+            "from_exit": 19
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 14,
+          "released": 14,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 12,
+          "released": 12,
+          "discarded_on_cut": 0
+        }
+      },
+      "client": {
+        "epoch": 1,
+        "upstream_acked": 10240,
+        "downstream_delivered": 10320,
+        "error": null,
+        "adaptive": false,
+        "suspect_floor_seconds": 0.025,
+        "suspect_seconds": null,
+        "confirm_floor_seconds": 0.48,
+        "rtt_samples": 0,
+        "standby_queries": 0,
+        "resume_attempts": 0,
+        "resume_retries": 0,
+        "events": [
+          {
+            "event": "attempt",
+            "epoch": 1,
+            "elapsed_ms": 0.569
+          },
+          {
+            "event": "attached",
+            "epoch": 1,
+            "elapsed_ms": 240.505,
+            "upstream_acked": 0
+          },
+          {
+            "event": "app_closed",
+            "epoch": 1,
+            "elapsed_ms": 2546.772
+          }
+        ]
+      },
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 41198,
+        "target_host": "172.18.175.25",
+        "target_port": 54017,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "6fac0a65-d90b-4d34-bd19-47f4c5e43c53",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "exit": {
+        "epoch": 1,
+        "attachments": [
+          1
+        ],
+        "attach_sources": [
+          "172.18.160.1"
+        ],
+        "resume_rebinds": 0,
+        "resume_rebind_source": null,
+        "up_bytes": 10240,
+        "down_acked": 10320,
+        "down_bytes": 10320,
+        "terminal_reason": "client_close"
+      },
+      "startup_retries": [],
+      "link_profile": {
+        "name": "variable",
+        "seed": 20261116,
+        "paths": {
+          "A": {
+            "to_exit": {
+              "stream_seed": "20261116/A/to_exit",
+              "sampled_datagrams": 60,
+              "delayed_datagrams": 60,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 60
+            },
+            "from_exit": {
+              "stream_seed": "20261116/A/from_exit",
+              "sampled_datagrams": 61,
+              "delayed_datagrams": 61,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 60
+            }
+          },
+          "B": {
+            "to_exit": {
+              "stream_seed": "20261116/B/to_exit",
+              "sampled_datagrams": 14,
+              "delayed_datagrams": 14,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 14
+            },
+            "from_exit": {
+              "stream_seed": "20261116/B/from_exit",
+              "sampled_datagrams": 12,
+              "delayed_datagrams": 12,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 12
+            }
+          }
+        }
+      },
+      "ingress_a": {
+        "os": "Windows",
+        "udp": [
+          "127.0.0.1",
+          50762
+        ]
+      },
+      "ingress_b": {
+        "os": "Linux",
+        "udp": [
+          "172.18.175.25",
+          41198
+        ]
+      },
+      "validation_errors": [],
+      "false_switch": false,
+      "switch_attempted": false,
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "peer_ip": "127.0.0.1",
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        }
+      ],
+      "policy": "fixed",
+      "run": 5
+    },
+    {
+      "scenario": "healthy",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "echo_rtt_ms_by_sequence": [
+        387.094,
+        129.729,
+        179.243,
+        208.738,
+        223.583,
+        232.431,
+        164.035,
+        180.495,
+        230.649,
+        159.679
+      ],
+      "first_post_event_echo_ms": 232.435,
+      "application_echo_gap_ms": 232.517,
+      "error": null,
+      "route_before": {
+        "active_port": 55025,
+        "legs": [
+          {
+            "source_port": 55025,
+            "to_exit": 45,
+            "from_exit": 42
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 28,
+          "released": 28,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 29,
+          "released": 29,
+          "discarded_on_cut": 0
+        }
+      },
+      "route_after": {
+        "active_port": 55025,
+        "legs": [
+          {
+            "source_port": 55025,
+            "to_exit": 65,
+            "from_exit": 62
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 48,
+          "released": 48,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 49,
+          "released": 49,
+          "discarded_on_cut": 0
+        }
+      },
+      "route_change": null,
+      "b_before": {
+        "active_port": 55029,
+        "legs": [
+          {
+            "source_port": 55029,
+            "to_exit": 19,
+            "from_exit": 14
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 8,
+          "released": 8,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 7,
+          "released": 7,
+          "discarded_on_cut": 0
+        }
+      },
+      "b_after": {
+        "active_port": 55029,
+        "legs": [
+          {
+            "source_port": 55029,
+            "to_exit": 19,
+            "from_exit": 14
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 8,
+          "released": 8,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 7,
+          "released": 7,
+          "discarded_on_cut": 0
+        }
+      },
+      "client": {
+        "epoch": 1,
+        "upstream_acked": 10240,
+        "downstream_delivered": 10320,
+        "error": null,
+        "adaptive": true,
+        "suspect_floor_seconds": 0.025,
+        "suspect_seconds": 0.12755245856691202,
+        "confirm_floor_seconds": 0.48,
+        "rtt_samples": 10,
+        "standby_queries": 0,
+        "resume_attempts": 0,
+        "resume_retries": 0,
+        "events": [
+          {
+            "event": "attempt",
+            "epoch": 1,
+            "elapsed_ms": 0.523
+          },
+          {
+            "event": "attached",
+            "epoch": 1,
+            "elapsed_ms": 227.081,
+            "upstream_acked": 0
+          },
+          {
+            "event": "app_closed",
+            "epoch": 1,
+            "elapsed_ms": 2599.226
+          }
+        ]
+      },
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 40709,
+        "target_host": "172.18.175.25",
+        "target_port": 48767,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "6fac0a65-d90b-4d34-bd19-47f4c5e43c53",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "exit": {
+        "epoch": 1,
+        "attachments": [
+          1
+        ],
+        "attach_sources": [
+          "172.18.160.1"
+        ],
+        "resume_rebinds": 0,
+        "resume_rebind_source": null,
+        "up_bytes": 10240,
+        "down_acked": 10320,
+        "down_bytes": 10320,
+        "terminal_reason": "client_close"
+      },
+      "startup_retries": [],
+      "link_profile": {
+        "name": "variable",
+        "seed": 20261116,
+        "paths": {
+          "A": {
+            "to_exit": {
+              "stream_seed": "20261116/A/to_exit",
+              "sampled_datagrams": 51,
+              "delayed_datagrams": 51,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 51
+            },
+            "from_exit": {
+              "stream_seed": "20261116/A/from_exit",
+              "sampled_datagrams": 51,
+              "delayed_datagrams": 51,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 50
+            }
+          },
+          "B": {
+            "to_exit": {
+              "stream_seed": "20261116/B/to_exit",
+              "sampled_datagrams": 8,
+              "delayed_datagrams": 8,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 8
+            },
+            "from_exit": {
+              "stream_seed": "20261116/B/from_exit",
+              "sampled_datagrams": 7,
+              "delayed_datagrams": 7,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 7
+            }
+          }
+        }
+      },
+      "ingress_a": {
+        "os": "Windows",
+        "udp": [
+          "127.0.0.1",
+          55022
+        ]
+      },
+      "ingress_b": {
+        "os": "Linux",
+        "udp": [
+          "172.18.175.25",
+          40709
+        ]
+      },
+      "validation_errors": [],
+      "false_switch": false,
+      "switch_attempted": false,
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "peer_ip": "127.0.0.1",
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        }
+      ],
+      "policy": "adaptive",
+      "run": 5
+    },
+    {
+      "scenario": "hard_cut",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "echo_rtt_ms_by_sequence": [
+        386.654,
+        197.923,
+        210.108,
+        204.822,
+        183.492,
+        1038.907,
+        208.739,
+        208.286,
+        172.86,
+        166.753
+      ],
+      "first_post_event_echo_ms": 1038.925,
+      "application_echo_gap_ms": 1039.013,
+      "error": null,
+      "route_before": {
+        "active_port": 52916,
+        "legs": [
+          {
+            "source_port": 52916,
+            "to_exit": 47,
+            "from_exit": 44
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 36,
+          "released": 36,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 37,
+          "released": 37,
+          "discarded_on_cut": 0
+        }
+      },
+      "route_after": {
+        "active_port": null,
+        "legs": [
+          {
+            "source_port": 52916,
+            "to_exit": 47,
+            "from_exit": 44
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 36,
+          "released": 36,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 37,
+          "released": 37,
+          "discarded_on_cut": 0
+        }
+      },
+      "route_change": {
+        "before_port": 52916,
+        "after_port": null
+      },
+      "b_before": {
+        "active_port": 52920,
+        "legs": [
+          {
+            "source_port": 52920,
+            "to_exit": 18,
+            "from_exit": 15
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 7,
+          "released": 7,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 7,
+          "released": 7,
+          "discarded_on_cut": 0
+        }
+      },
+      "b_after": {
+        "active_port": 52920,
+        "legs": [
+          {
+            "source_port": 52920,
+            "to_exit": 41,
+            "from_exit": 40
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 30,
+          "released": 30,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 32,
+          "released": 32,
+          "discarded_on_cut": 0
+        }
+      },
+      "client": {
+        "epoch": 2,
+        "upstream_acked": 10240,
+        "downstream_delivered": 10320,
+        "error": null,
+        "adaptive": false,
+        "suspect_floor_seconds": 0.025,
+        "suspect_seconds": null,
+        "confirm_floor_seconds": 0.48,
+        "rtt_samples": 0,
+        "standby_queries": 0,
+        "resume_attempts": 1,
+        "resume_retries": 0,
+        "events": [
+          {
+            "event": "attempt",
+            "epoch": 1,
+            "elapsed_ms": 0.535
+          },
+          {
+            "event": "attached",
+            "epoch": 1,
+            "elapsed_ms": 259.869,
+            "upstream_acked": 0
+          },
+          {
+            "event": "path_failed",
+            "epoch": 1,
+            "elapsed_ms": 2013.699,
+            "reason": "TimeoutError"
+          },
+          {
+            "event": "attempt",
+            "epoch": 2,
+            "elapsed_ms": 2013.901
+          },
+          {
+            "event": "resume_attempt",
+            "epoch": 2,
+            "elapsed_ms": 2178.795,
+            "attempt": 1,
+            "operation": "T"
+          },
+          {
+            "event": "attached",
+            "epoch": 2,
+            "elapsed_ms": 2268.017,
+            "upstream_acked": 5120
+          },
+          {
+            "event": "app_closed",
+            "epoch": 2,
+            "elapsed_ms": 3495.115
+          }
+        ]
+      },
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 57258,
+        "target_host": "172.18.175.25",
+        "target_port": 60039,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "6fac0a65-d90b-4d34-bd19-47f4c5e43c53",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "exit": {
+        "epoch": 2,
+        "attachments": [
+          1,
+          2
+        ],
+        "attach_sources": [
+          "172.18.160.1",
+          "172.18.175.25"
+        ],
+        "resume_rebinds": 0,
+        "resume_rebind_source": null,
+        "up_bytes": 10240,
+        "down_acked": 10320,
+        "down_bytes": 10320,
+        "terminal_reason": "client_close"
+      },
+      "startup_retries": [],
+      "link_profile": {
+        "name": "variable",
+        "seed": 20261116,
+        "paths": {
+          "A": {
+            "to_exit": {
+              "stream_seed": "20261116/A/to_exit",
+              "sampled_datagrams": 36,
+              "delayed_datagrams": 36,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 36
+            },
+            "from_exit": {
+              "stream_seed": "20261116/A/from_exit",
+              "sampled_datagrams": 37,
+              "delayed_datagrams": 37,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 37
+            }
+          },
+          "B": {
+            "to_exit": {
+              "stream_seed": "20261116/B/to_exit",
+              "sampled_datagrams": 33,
+              "delayed_datagrams": 33,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 33
+            },
+            "from_exit": {
+              "stream_seed": "20261116/B/from_exit",
+              "sampled_datagrams": 34,
+              "delayed_datagrams": 34,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 33
+            }
+          }
+        }
+      },
+      "ingress_a": {
+        "os": "Windows",
+        "udp": [
+          "127.0.0.1",
+          52912
+        ]
+      },
+      "ingress_b": {
+        "os": "Linux",
+        "udp": [
+          "172.18.175.25",
+          57258
+        ]
+      },
+      "validation_errors": [],
+      "false_switch": null,
+      "switch_attempted": true,
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "peer_ip": "127.0.0.1",
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        }
+      ],
+      "policy": "fixed",
+      "run": 5
+    },
+    {
+      "scenario": "hard_cut",
+      "outcome": "continued",
+      "main_origin_id": 1,
+      "verified_main_sequences": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "echo_rtt_ms_by_sequence": [
+        396.989,
+        183.198,
+        169.143,
+        178.923,
+        176.359,
+        1048.618,
+        202.04,
+        169.936,
+        167.207,
+        159.467
+      ],
+      "first_post_event_echo_ms": 1048.64,
+      "application_echo_gap_ms": 1048.725,
+      "error": null,
+      "route_before": {
+        "active_port": 51991,
+        "legs": [
+          {
+            "source_port": 51991,
+            "to_exit": 54,
+            "from_exit": 47
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 41,
+          "released": 41,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 40,
+          "released": 40,
+          "discarded_on_cut": 0
+        }
+      },
+      "route_after": {
+        "active_port": null,
+        "legs": [
+          {
+            "source_port": 51991,
+            "to_exit": 54,
+            "from_exit": 47
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 41,
+          "released": 41,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 40,
+          "released": 40,
+          "discarded_on_cut": 0
+        }
+      },
+      "route_change": {
+        "before_port": 51991,
+        "after_port": null
+      },
+      "b_before": {
+        "active_port": 51995,
+        "legs": [
+          {
+            "source_port": 51995,
+            "to_exit": 17,
+            "from_exit": 12
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 7,
+          "released": 7,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 7,
+          "released": 7,
+          "discarded_on_cut": 0
+        }
+      },
+      "b_after": {
+        "active_port": 51995,
+        "legs": [
+          {
+            "source_port": 51995,
+            "to_exit": 47,
+            "from_exit": 41
+          }
+        ],
+        "request_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 37,
+          "released": 37,
+          "discarded_on_cut": 0
+        },
+        "reply_queue": {
+          "pending": 0,
+          "delayed_by_policy": 0,
+          "enqueued": 36,
+          "released": 36,
+          "discarded_on_cut": 0
+        }
+      },
+      "client": {
+        "epoch": 2,
+        "upstream_acked": 10240,
+        "downstream_delivered": 10320,
+        "error": null,
+        "adaptive": true,
+        "suspect_floor_seconds": 0.025,
+        "suspect_seconds": 0.14211825841984194,
+        "confirm_floor_seconds": 0.48,
+        "rtt_samples": 5,
+        "standby_queries": 1,
+        "resume_attempts": 1,
+        "resume_retries": 0,
+        "events": [
+          {
+            "event": "attempt",
+            "epoch": 1,
+            "elapsed_ms": 0.584
+          },
+          {
+            "event": "attached",
+            "epoch": 1,
+            "elapsed_ms": 238.896,
+            "upstream_acked": 0
+          },
+          {
+            "event": "standby_query",
+            "epoch": 1,
+            "elapsed_ms": 1556.819,
+            "phase": "before",
+            "result": "unavailable",
+            "reason": "TimeoutError"
+          },
+          {
+            "event": "path_failed",
+            "epoch": 1,
+            "elapsed_ms": 1913.815,
+            "reason": "TimeoutError"
+          },
+          {
+            "event": "attempt",
+            "epoch": 2,
+            "elapsed_ms": 1913.999
+          },
+          {
+            "event": "resume_attempt",
+            "epoch": 2,
+            "elapsed_ms": 2075.053,
+            "attempt": 1,
+            "operation": "T"
+          },
+          {
+            "event": "attached",
+            "epoch": 2,
+            "elapsed_ms": 2177.975,
+            "upstream_acked": 5120
+          },
+          {
+            "event": "app_closed",
+            "epoch": 2,
+            "elapsed_ms": 3332.865
+          }
+        ]
+      },
+      "peer": {
+        "event": "ready",
+        "udp_host": "172.18.175.25",
+        "udp_port": 38473,
+        "target_host": "172.18.175.25",
+        "target_port": 51355,
+        "environment": {
+          "os": "Alpine Linux v3.24",
+          "kernel": "6.6.87.2-microsoft-standard-WSL2",
+          "python": "3.14.10",
+          "boot_id": "6fac0a65-d90b-4d34-bd19-47f4c5e43c53",
+          "transport_version": "v2.12.3",
+          "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+        },
+        "windows_peer": "172.18.160.1",
+        "allowed_target_peers": [
+          "172.18.175.25",
+          "172.18.160.1"
+        ]
+      },
+      "exit": {
+        "epoch": 2,
+        "attachments": [
+          1,
+          2
+        ],
+        "attach_sources": [
+          "172.18.160.1",
+          "172.18.175.25"
+        ],
+        "resume_rebinds": 0,
+        "resume_rebind_source": null,
+        "up_bytes": 10240,
+        "down_acked": 10320,
+        "down_bytes": 10320,
+        "terminal_reason": "client_close"
+      },
+      "startup_retries": [],
+      "link_profile": {
+        "name": "variable",
+        "seed": 20261116,
+        "paths": {
+          "A": {
+            "to_exit": {
+              "stream_seed": "20261116/A/to_exit",
+              "sampled_datagrams": 41,
+              "delayed_datagrams": 41,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 41
+            },
+            "from_exit": {
+              "stream_seed": "20261116/A/from_exit",
+              "sampled_datagrams": 40,
+              "delayed_datagrams": 40,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 40
+            }
+          },
+          "B": {
+            "to_exit": {
+              "stream_seed": "20261116/B/to_exit",
+              "sampled_datagrams": 40,
+              "delayed_datagrams": 40,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 40
+            },
+            "from_exit": {
+              "stream_seed": "20261116/B/from_exit",
+              "sampled_datagrams": 38,
+              "delayed_datagrams": 38,
+              "dropped_datagrams": 0,
+              "forwarded_datagrams": 37
+            }
+          }
+        }
+      },
+      "ingress_a": {
+        "os": "Windows",
+        "udp": [
+          "127.0.0.1",
+          51988
+        ]
+      },
+      "ingress_b": {
+        "os": "Linux",
+        "udp": [
+          "172.18.175.25",
+          38473
+        ]
+      },
+      "validation_errors": [],
+      "false_switch": null,
+      "switch_attempted": true,
+      "origin_connections": [
+        {
+          "connection_id": 1,
+          "peer_ip": "127.0.0.1",
+          "count": 10,
+          "first_seq": 0,
+          "last_seq": 9,
+          "contiguous": true
+        }
+      ],
+      "policy": "adaptive",
+      "run": 5
+    }
+  ]
+}
