@@ -207,7 +207,7 @@ def check_origin(trial, records, expected_connections):
         raise RuntimeError("verified replies and origin frame count disagree")
 
 
-def check_failover(trial, records, peer=None):
+def check_failover(trial, records, peer=None, *, allow_silent_duplex_reply=False):
     scenario = trial["scenario"]
     client, state = trial["client"], trial["exit"]
     epochs = state["attachments"]
@@ -269,7 +269,8 @@ def check_failover(trial, records, peer=None):
                     e["event"] == "standby_query" and e.get("phase") == "before" and e.get("result") == "ok"
                     for e in client["events"]
                 )
-            if scenario in STANDBY_HOLDS and direction == "both" and queue == "reply_queue":
+            if (direction == "both" and queue == "reply_queue"
+                    and (scenario in STANDBY_HOLDS or (allow_silent_duplex_reply and scenario in WALL_HOLDS))):
                 # A peer can remain silent until A's outbound packets are released.
                 required = False
             exercised = (after["hold"]["held"] > 0 if scenario in WALL_HOLDS else
