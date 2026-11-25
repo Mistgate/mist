@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "finished_utc": "2026-11-25T13:05:58.921555+00:00",
+  "finished_utc": "2026-11-25T13:16:25.367967+00:00",
   "platform": "Windows",
   "python": "3.14.3",
   "topology": "loopback",
@@ -10,7 +10,7 @@
   "entry_point_sha256": {
     "mist-init.pyz": "25a670317a99aa63bde13d9a0d53f6d2bad8ad7decee02ac61bb698c0dce4e48",
     "mist-exit.pyz": "6b8fa2351caf0a41092c7b4d56aa172fddd4700bb11d94dc63cfdd27b397aeed",
-    "mist-client.pyz": "c49cdd6c3eeeae9edb9c402a05cc7d9a4cd6cb73e4b56ab2d1ae5bc5fde7154d"
+    "mist-client.pyz": "ae1aa8e2c9d2d38be62cf54d30bf9a03e5fdd81987e0b0a395e6c13ee4aadb1f"
   },
   "cases": {
     "both_client_carriers_lost": {
@@ -21,7 +21,7 @@
         "received_bytes": 262144,
         "received_sha256": "d1b2588061ad48a3579aa2de69323ce3f544751c4cd0af2b207c630b68098664"
       },
-      "time_to_curl_exit_ms": 619.5,
+      "time_to_curl_exit_ms": 622.3,
       "client_terminal": {
         "phase": "session",
         "reason": "TimeoutError"
@@ -45,10 +45,10 @@
         "received_bytes": 262144,
         "received_sha256": "d1b2588061ad48a3579aa2de69323ce3f544751c4cd0af2b207c630b68098664"
       },
-      "time_to_curl_exit_ms": 30.1,
+      "time_to_curl_exit_ms": 12.0,
       "client_terminal": {
         "phase": "session",
-        "reason": "ConnectionAbortedError"
+        "reason": "ConnectionResetError"
       },
       "verified_bytes_before_fault": 262144,
       "advertised_bytes": 2097152,

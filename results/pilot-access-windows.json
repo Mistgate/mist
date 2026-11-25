@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "finished_utc": "2026-11-25T13:05:30.943557+00:00",
+  "finished_utc": "2026-11-25T13:15:56.900120+00:00",
   "topology": "loopback, two profile clients with two Hysteria 2 forwards each, two Hysteria 2 servers, one origin",
   "platform": "Windows",
   "python": "3.14.3",
@@ -10,7 +10,7 @@
   "entry_point_sha256": {
     "mist-init.pyz": "25a670317a99aa63bde13d9a0d53f6d2bad8ad7decee02ac61bb698c0dce4e48",
     "mist-access.pyz": "9092f266d946975c74bf94fdaf7e17d958b55a5273047e0bf14d4ad1fd913903",
-    "mist-client.pyz": "c49cdd6c3eeeae9edb9c402a05cc7d9a4cd6cb73e4b56ab2d1ae5bc5fde7154d",
+    "mist-client.pyz": "ae1aa8e2c9d2d38be62cf54d30bf9a03e5fdd81987e0b0a395e6c13ee4aadb1f",
     "mist-exit.pyz": "6b8fa2351caf0a41092c7b4d56aa172fddd4700bb11d94dc63cfdd27b397aeed"
   },
   "access_interface": {
@@ -46,7 +46,7 @@
   },
   "verified_bytes_per_active_curl_before_revocation": 262144,
   "advertised_bytes_per_download": 2097152,
-  "friend_disconnect_ms_from_revoke_command_start": 375.6,
+  "friend_disconnect_ms_from_revoke_command_start": 360.6,
   "friend_closed_before_origin_released_tail": true,
   "friend_active": {
     "path": "/friend.bin",
@@ -111,12 +111,12 @@
   "origin_accepts": 4,
   "origin_gets": [
     {
-      "path": "/friend.bin",
-      "connection": 2
-    },
-    {
       "path": "/owner.bin",
       "connection": 1
+    },
+    {
+      "path": "/friend.bin",
+      "connection": 2
     },
     {
       "path": "/owner-new",

@@ -2,6 +2,7 @@
 
 import math
 from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from copy import copy
 from pathlib import Path
@@ -459,77 +460,83 @@ class SessionClient:
                 attempt = 2
 
     def _run(self, app):
-        for epoch, port in enumerate(self._ports, 1):
-            if self._stop.is_set():
-                return
-            if epoch == 2:
-                self._prep_stop.set()
+        if self._run_path(app, self._ports[0], 1) or len(self._ports) == 1 or self._stop.is_set():
+            return
+        # A failed TLS write can leave a per-thread socket error that interferes
+        # with reads on an otherwise healthy B (observed on Alpine/OpenSSL).
+        # Transfer ownership once, keeping the same offsets and prepared socket.
+        with ThreadPoolExecutor(max_workers=1, thread_name_prefix="mist-recovery") as worker:
+            worker.submit(self._run_path, app, self._ports[1], 2).result()
+
+    def _run_path(self, app, port, epoch):
+        """Return False when the application still needs a replacement path."""
+        if self._stop.is_set():
+            return True
+        if epoch == 2:
+            self._prep_stop.set()
+            with self._lock:
+                self._failover_attempts += 1
+        self._event("attempt", epoch)
+        try:
+            channel = self._attach(port, epoch)
+        except OSError as exc:
+            if _fatal_tls(exc):
+                raise
+            self._event("path_failed", epoch, reason=type(exc).__name__)
+            if epoch == len(self._ports):
+                raise
+            return False
+        with channel:
+            if self._stream:
+                return self._run_stream(app, channel, epoch)
+            ack_due = False
+            while not self._stop.is_set():
+                self._maybe_prepare()
+                if not self._pending:
+                    # Wake on app input or an exit notification. TLS may
+                    # already have decrypted a frame beyond the last one.
+                    wait = 0 if ack_due or channel.pending() else _HEARTBEAT
+                    readable, _, _ = select.select([app, channel], [], [], wait)
+                    if self._stop.is_set():
+                        return True
+                    if app in readable:
+                        self._pending = app.recv(MAX_DATA)
+                        if not self._pending:
+                            send_msg(channel, "C", epoch, self._up, self._down)
+                            self._event("app_closed", epoch)
+                            return True
+                try:
+                    started = time.monotonic()
+                    send_msg(channel, "D", epoch, self._up, self._down, self._pending)
+                    kind, seen_epoch, pos, ack, data = self._receive_reply(channel, epoch)
+                except OSError as exc:
+                    if _fatal_tls(exc):
+                        raise
+                    self._event("path_failed", epoch, reason=type(exc).__name__)
+                    if epoch == len(self._ports):
+                        raise
+                    return False
+                if kind not in ("D", "C") or seen_epoch != epoch or pos != self._down:
+                    raise FrameError("wrong response kind, epoch or downstream position")
+                if ack != self._up + len(self._pending):
+                    raise FrameError("exit acknowledged a different upstream position")
+                if self._adaptive and epoch == 1 and self._pending:
+                    self._sample(time.monotonic() - started)
+                # A failed local send is terminal: the local TCP socket might
+                # already have accepted part of the chunk.
+                if data:
+                    app.sendall(data)
                 with self._lock:
-                    self._failover_attempts += 1
-            self._event("attempt", epoch)
-            try:
-                channel = self._attach(port, epoch)
-            except OSError as exc:
-                if _fatal_tls(exc):
-                    raise
-                self._event("path_failed", epoch, reason=type(exc).__name__)
-                if epoch == len(self._ports):
-                    raise
-                continue
-            with channel:
-                if self._stream:
-                    if self._run_stream(app, channel, epoch):
-                        return
-                    continue
-                ack_due = False
-                while not self._stop.is_set():
-                    self._maybe_prepare()
-                    if not self._pending:
-                        # Wake on app input or an exit notification. TLS may
-                        # already have decrypted a frame beyond the last one.
-                        wait = 0 if ack_due or channel.pending() else _HEARTBEAT
-                        readable, _, _ = select.select([app, channel], [], [], wait)
-                        if self._stop.is_set():
-                            return
-                        if app in readable:
-                            self._pending = app.recv(MAX_DATA)
-                            if not self._pending:
-                                send_msg(channel, "C", epoch, self._up, self._down)
-                                self._event("app_closed", epoch)
-                                return
-                    try:
-                        started = time.monotonic()
-                        send_msg(channel, "D", epoch, self._up, self._down, self._pending)
-                        kind, seen_epoch, pos, ack, data = self._receive_reply(channel, epoch)
-                    except OSError as exc:
-                        if _fatal_tls(exc):
-                            raise
-                        self._event("path_failed", epoch, reason=type(exc).__name__)
-                        if epoch == len(self._ports):
-                            raise
-                        break
-                    if kind not in ("D", "C") or seen_epoch != epoch or pos != self._down:
-                        raise FrameError("wrong response kind, epoch or downstream position")
-                    if ack != self._up + len(self._pending):
-                        raise FrameError("exit acknowledged a different upstream position")
-                    if self._adaptive and epoch == 1 and self._pending:
-                        self._sample(time.monotonic() - started)
-                    # A failed local send is terminal: the local TCP socket might
-                    # already have accepted part of the chunk.
-                    if data:
-                        app.sendall(data)
-                    with self._lock:
-                        self._up = ack
-                        self._down += len(data)
-                    # Promptly release the exit's downstream buffer and let the
-                    # next chunk through, even if our application has no input.
-                    ack_due = bool(data)
-                    self._pending = b""
-                    if kind == "C":
-                        self._event("exit_closed", epoch)
-                        return
-                if self._stop.is_set():
-                    return
+                    self._up = ack
+                    self._down += len(data)
+                # Promptly release the exit's downstream buffer and let the
+                # next chunk through, even if our application has no input.
+                ack_due = bool(data)
+                self._pending = b""
+                if kind == "C":
+                    self._event("exit_closed", epoch)
+                    return True
+            return True
 
     def _stream_poll_delay(self, now):
         # Only new downstream bytes activate this shorter check interval. A

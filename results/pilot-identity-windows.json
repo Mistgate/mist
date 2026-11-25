@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "finished_utc": "2026-11-25T13:05:43.035360+00:00",
+  "finished_utc": "2026-11-25T13:16:09.277942+00:00",
   "platform": "Windows",
   "python": "3.14.3",
   "topology": "loopback",
@@ -12,23 +12,23 @@
     "mist-identity.pyz": "fe79dff444fb7425b0eb43907c70f9fdba3e9e10ec092f92c559aadb4d35d470",
     "mist-access.pyz": "9092f266d946975c74bf94fdaf7e17d958b55a5273047e0bf14d4ad1fd913903",
     "mist-exit.pyz": "6b8fa2351caf0a41092c7b4d56aa172fddd4700bb11d94dc63cfdd27b397aeed",
-    "mist-client.pyz": "c49cdd6c3eeeae9edb9c402a05cc7d9a4cd6cb73e4b56ab2d1ae5bc5fde7154d"
+    "mist-client.pyz": "ae1aa8e2c9d2d38be62cf54d30bf9a03e5fdd81987e0b0a395e6c13ee4aadb1f"
   },
   "update": {
-    "generation": "ac123e0f0483097e2a515c153748387a",
-    "sha256": "b9be2c5f43b71d7d10132cbb196b262f3f8c8fb1ac9fa3e3b8c181a6c5a36270",
+    "generation": "c6eb7529c7cf736a85a697887157b04c",
+    "sha256": "5d430961d0e99ed3ed90280f1d79efb59e5dff578cffc7b8515d241fbfac6921",
     "public_members": [
       "carrier.crt",
       "server.crt"
     ],
     "certificate_der_sha256": {
       "carrier.crt": {
-        "before": "0d1bef456fbad3e13da5bde81e6c2f2ad27674081b935fb75a6beffcd25f7567",
-        "after": "8b1b328013763c8739789155b0ebacd7f6a6aa4eabc35e31e51939dbf5559683"
+        "before": "1115f61945c52cede6c93edd50bb279e813a9acddef297b983b626a0f9d7350a",
+        "after": "e384b577885e19aa9eb5ecc3b0de7f6d047874b9595f106af7799a646d9abd8f"
       },
       "server.crt": {
-        "before": "82bc111e23351c16641c0933e89ef7bbcda833a4ee91d4ed815a6cef60db2b1c",
-        "after": "6df2ccda7cd387157c3ac4d1ea54b741888a58d402ceb6e686264bec6c963581"
+        "before": "7244cae0137e28a0d1ff975a27797c2d99af7d0f7353f8f02fe748e95b405fe8",
+        "after": "923c8a5a27fa0548e649c9b8144421030dbb8fb67cd9f9bfbe224801957c07e6"
       }
     },
     "wrong_digest_exit": 1,

@@ -1,12 +1,12 @@
 {
   "passed": true,
-  "finished_utc": "2026-11-25T13:08:11.967784+00:00",
+  "finished_utc": "2026-11-25T13:16:32.923709+00:00",
   "platform": "Windows",
   "topology": "Windows loopback; original legacy acceptance runner and client; pilot exit",
   "legacy_commit": "a65571a0b7199a0574c250d568777271eba711b6",
   "legacy_git_blob": "d1900e000a17005303b7429ce377d2bdd7f42592",
   "legacy_kit_sha256": "fd6186859d2b8c9b80bbea7569de5d7c1af8221d49a4a88d44dd512bc43a6444",
-  "pilot_kit_sha256": "e97a346a6e9b1a4a6df02ad9e6ae20b43454352c0074de108bff731318068842",
+  "pilot_kit_sha256": "8e7c57d95816c3981fc000fbe82444deac57db15909a8ec90afd2e50e235822a",
   "hysteria_sha256": "31c0fb6a92beac7fc43bef6e8a31ce681eac29d78feef7a5884f2c797bfdba24",
   "cases": {
     "exit_v1": {
@@ -20,7 +20,7 @@
       "runner_sha256": "ab9cad172fbe86f11f442150629e5d6be65fb48b83966aaa6dc310d3b9c0c2c5",
       "result": {
         "passed": true,
-        "finished_utc": "2026-11-25T13:08:09.426186+00:00",
+        "finished_utc": "2026-11-25T13:16:30.218354+00:00",
         "topology": "localhost, two independent Hysteria 2 UDP server/client pairs, one fixed HTTP origin",
         "platform": "Windows",
         "python": "3.14.3",
@@ -112,7 +112,7 @@
       "runner_sha256": "ab9cad172fbe86f11f442150629e5d6be65fb48b83966aaa6dc310d3b9c0c2c5",
       "result": {
         "passed": true,
-        "finished_utc": "2026-11-25T13:08:11.833529+00:00",
+        "finished_utc": "2026-11-25T13:16:32.776068+00:00",
         "topology": "localhost, two independent Hysteria 2 UDP server/client pairs, one fixed HTTP origin",
         "platform": "Windows",
         "python": "3.14.3",

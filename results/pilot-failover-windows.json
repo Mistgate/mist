@@ -1,13 +1,13 @@
 {
   "passed": true,
-  "finished_utc": "2026-11-25T13:05:31.568539+00:00",
+  "finished_utc": "2026-11-25T13:15:57.636686+00:00",
   "topology": "single-host loopback: entry A direct, B via a second loopback IPv4 and UDP relay, one fixed HTTP origin",
   "platform": "Windows",
   "python": "3.14.3",
   "entry_points": "pyz",
   "entry_point_sha256": {
     "mist-init.pyz": "25a670317a99aa63bde13d9a0d53f6d2bad8ad7decee02ac61bb698c0dce4e48",
-    "mist-client.pyz": "c49cdd6c3eeeae9edb9c402a05cc7d9a4cd6cb73e4b56ab2d1ae5bc5fde7154d",
+    "mist-client.pyz": "ae1aa8e2c9d2d38be62cf54d30bf9a03e5fdd81987e0b0a395e6c13ee4aadb1f",
     "mist-exit.pyz": "6b8fa2351caf0a41092c7b4d56aa172fddd4700bb11d94dc63cfdd27b397aeed"
   },
   "carrier_launcher": "Mist --hysteria",
@@ -101,10 +101,10 @@
     }
   },
   "entry_routes": {
-    "a": "127.0.0.1:49818",
-    "b": "127.0.0.2:49819",
-    "b_forwarded_to": "127.0.0.1:49819",
-    "to_exit_datagrams": 957,
-    "to_client_datagrams": 1642
+    "a": "127.0.0.1:64716",
+    "b": "127.0.0.2:64717",
+    "b_forwarded_to": "127.0.0.1:64717",
+    "to_exit_datagrams": 953,
+    "to_client_datagrams": 1634
   }
 }

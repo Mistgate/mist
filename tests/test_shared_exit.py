@@ -66,14 +66,15 @@ class SharedExitTests(unittest.TestCase):
         self.fail(message)
 
     def rejected(self, channel, *frame):
-        try:
-            send_msg(channel, *frame)
-            answer = recv_msg(channel)
-        except (ConnectionError, ssl.SSLEOFError, ssl.SSLZeroReturnError):
-            return
-        finally:
-            channel.close()
-        self.fail(f"unexpected acceptance {answer!r}")
+        def attempt():
+            with channel:
+                send_msg(channel, *frame)
+                return recv_msg(channel)
+
+        # Model a rejected peer independently of the neighboring live TLS client.
+        with ThreadPoolExecutor(1) as peer:
+            with self.assertRaises((ConnectionError, ssl.SSLEOFError, ssl.SSLZeroReturnError)):
+                peer.submit(attempt).result(timeout=4)
 
     def open(self, shared, token, listener):
         channel = self.channel(shared)

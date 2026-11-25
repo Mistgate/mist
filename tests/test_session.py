@@ -1,5 +1,6 @@
 """Observe session continuity from real TLS channels and the origin's TCP socket."""
 
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from pathlib import Path
 import secrets
@@ -65,12 +66,15 @@ class SessionTests(unittest.TestCase):
         return channel, origin
 
     def assert_rejected(self, sock, *frame):
-        try:
+        def attempt():
             send_msg(sock, *frame)
-            reply = recv_msg(sock)
-        except (ConnectionError, ssl.SSLEOFError, ssl.SSLZeroReturnError):
-            return
-        self.fail(f"Expected rejected attachment to close, received {reply!r}")
+            return recv_msg(sock)
+
+        # Keep deliberate writes on retired TLS channels off the live owner's
+        # thread. Some OpenSSL builds carry the prior socket error into its read.
+        with ThreadPoolExecutor(1) as peer:
+            with self.assertRaises((ConnectionError, ssl.SSLEOFError, ssl.SSLZeroReturnError)):
+                peer.submit(attempt).result(timeout=4)
 
     def assert_no_new_origin(self):
         self.assertFalse(select.select([self.listener], [], [], 0.05)[0], "exit dialed a second origin")
