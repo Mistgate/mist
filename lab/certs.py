@@ -20,7 +20,7 @@ def _openssl():
     raise RuntimeError("Install OpenSSL or Git for Windows to generate a loopback certificate.")
 
 
-def make_cert(tempdir):
+def make_cert(tempdir, *, days=2):
     """Return (cert, key) PEM paths in the caller's temporary directory."""
     directory = Path(tempdir).resolve()
     cert = directory / "server.crt"
@@ -28,7 +28,7 @@ def make_cert(tempdir):
     result = subprocess.run(
         [
             _openssl(), "req", "-x509", "-newkey", "ec",
-            "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes", "-days", "2",
+            "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes", "-days", str(days),
             "-sha256", "-subj", "/CN=localhost",
             "-addext", "subjectAltName=DNS:localhost,IP:127.0.0.1,IP:::1",
             "-addext", "extendedKeyUsage=serverAuth",

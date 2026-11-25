@@ -1,0 +1,116 @@
+"""Wire authentication, overload behavior and shutdown of the standalone client."""
+
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import queue
+import secrets
+import socket
+import ssl
+import tempfile
+import threading
+import unittest
+from unittest.mock import patch
+
+from lab.certs import make_cert
+from lab.session_client import _tls_context
+from lab.session_wire import GRANT_ALPN
+from mist_client import _request_grant, serve
+from mist_config import ClientProfile
+
+
+class AlphaClientTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(tmp.cleanup)
+        cls.directory = Path(tmp.name)
+        make_cert(cls.directory)
+        cls.foreign = cls.directory / "foreign"
+        cls.foreign.mkdir()
+        make_cert(cls.foreign)
+
+    def setUp(self):
+        self.key = secrets.token_bytes(32)
+        self.token = secrets.token_bytes(32)
+
+    def exchange(self, server_alpn, respond, *, identity=None):
+        server = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        server.num_tickets = 0
+        identity = identity or self.directory
+        server.load_cert_chain(identity / "server.crt", identity / "server.key")
+        server.set_alpn_protocols([server_alpn])
+        with socket.create_server(("127.0.0.1", 0)) as listener, ThreadPoolExecutor(1) as pool:
+            config = ClientProfile(self.directory, 0, self.key, listener.getsockname()[1], 1)
+            grant = pool.submit(_request_grant, config, _tls_context(self.directory, [GRANT_ALPN]))
+            listener.settimeout(2)
+            with listener.accept()[0] as raw:
+                raw.settimeout(2)
+                if identity == self.foreign:
+                    with self.assertRaises(ssl.SSLError):
+                        server.wrap_socket(raw, server_side=True)
+                else:
+                    with server.wrap_socket(raw, server_side=True) as peer:
+                        respond(peer)
+            return grant.result(timeout=2)
+
+    def test_fragmented_grant_and_short_reply(self):
+        def reply(peer, parts):
+            with peer.makefile("rb") as incoming:
+                self.assertEqual(incoming.read(32), self.key)
+            for part in parts:
+                peer.sendall(part)
+
+        granted = self.exchange(GRANT_ALPN, lambda peer: reply(peer, [self.token[:1], self.token[1:]]))
+        self.assertEqual(granted, self.token)
+        with self.assertRaises(ConnectionError):
+            self.exchange(GRANT_ALPN, lambda peer: reply(peer, [self.token[:-1]]))
+
+    def test_alpn_required_before_sending_key(self):
+        def no_credential(peer):
+            self.assertIsNone(peer.selected_alpn_protocol())
+            try:
+                data = peer.recv(32)
+            except (ConnectionAbortedError, ConnectionResetError):
+                return  # Windows may report a reset after an unused TLS session.
+            self.assertEqual(data, b"")
+
+        with self.assertRaisesRegex(ssl.SSLError, "grant protocol"):
+            self.exchange("other/1", no_credential)
+
+    def test_unrelated_certificate_with_same_hostname_is_rejected(self):
+        with self.assertRaises(ssl.SSLCertVerificationError):
+            self.exchange(GRANT_ALPN, None, identity=self.foreign)
+
+    def test_busy_listener_rejects_excess_and_stops_with_grant_pending(self):
+        reports = []
+        ready = queue.Queue()
+
+        def report(line, **kwargs):
+            reports.append(line)
+            if line.startswith("READY client "):
+                ready.put(int(line.rsplit(":", 1)[1]))
+
+        stop = threading.Event()
+        with (socket.create_server(("127.0.0.1", 0)) as entry, ThreadPoolExecutor(1) as pool,
+              patch("mist_client.MAX_APPLICATIONS", 1), patch("mist_client.GRANT_TIMEOUT", 1.5),
+              patch("mist_client.print", side_effect=report)):
+            config = ClientProfile(self.directory, 0, self.key, entry.getsockname()[1], 1)
+            server = pool.submit(serve, config, stop)
+            entry.settimeout(3)
+            try:
+                addr = ("127.0.0.1", ready.get(timeout=2))
+                with socket.create_connection(addr, 3) as first, entry.accept()[0] as grant_socket:
+                    with socket.create_connection(addr, 3) as excess:
+                        self.assertEqual(excess.recv(1), b"")
+                    stop.set()
+                    server.result(timeout=3)
+                    self.assertEqual(first.recv(1), b"")
+            finally:
+                stop.set()
+        self.assertIn("session=2 event=terminal result=rejected reason=capacity", reports)
+        self.assertIn("session=1 event=terminal result=stopped", reports)
+        self.assertTrue(all(self.key.hex() not in line for line in reports))
+
+
+if __name__ == "__main__":
+    unittest.main()
