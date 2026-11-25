@@ -1,6 +1,9 @@
 """Provisioning uses one bounded TLS request and never selects the origin from the wire."""
 
-from contextlib import ExitStack, contextmanager
+from contextlib import ExitStack, contextmanager, redirect_stderr
+import hashlib
+import io
+from pathlib import Path
 import secrets
 import select
 import socket
@@ -8,11 +11,14 @@ import ssl
 import tempfile
 import time
 import unittest
+from unittest.mock import Mock, call
 
 from lab.certs import make_cert
 from lab.session_exit import HOST
 from lab.session_wire import GRANT_ALPN, STREAM_ALPN, read_grant_secret, recv_msg, send_msg
 from lab.shared_exit import SharedExit
+from mist_exit import _reload_registry
+from mist_registry import initialize
 
 
 class ExitGrantTests(unittest.TestCase):
@@ -83,3 +89,26 @@ class ExitGrantTests(unittest.TestCase):
                 channel.sendall(self.key)
                 self.assertEqual(channel.recv(1), b"")
             self.assertEqual(legacy.snapshot()["issued_sessions"], 0)
+
+
+class RegistryReloadTests(unittest.TestCase):
+    def test_unreadable_and_corrupt_snapshots_disable_all_until_recovery(self):
+        server = Mock(spec=SharedExit)
+        key = secrets.token_bytes(32)
+        enabled = frozenset((hashlib.sha256(key).digest(),))
+        errors = io.StringIO()
+        with tempfile.TemporaryDirectory() as temp, redirect_stderr(errors):
+            path = Path(temp) / "registry.sqlite3"
+            backup = path.with_suffix(".backup")
+            initialize(path, "first", key)
+            self.assertTrue(_reload_registry(server, path, True))
+            path.rename(backup)
+            self.assertFalse(_reload_registry(server, path, True))
+            path.write_bytes(b"invalid registry")
+            self.assertFalse(_reload_registry(server, path, False))
+            backup.replace(path)
+            self.assertTrue(_reload_registry(server, path, False))
+        self.assertEqual(server.replace_allowed_keys.call_args_list,
+                         [call(enabled), call(frozenset()), call(frozenset()), call(enabled)])
+        self.assertEqual(len(errors.getvalue().splitlines()), 2)
+        self.assertNotIn(key.hex(), errors.getvalue())

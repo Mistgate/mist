@@ -1,4 +1,5 @@
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import tempfile
@@ -6,7 +7,8 @@ import unittest
 from unittest.mock import patch
 
 from mist_config import load_client, load_exit
-from mist_init import create_profiles
+from mist_init import create_profiles, upgrade_exit
+from mist_registry import load_keys
 
 
 class AlphaProfiles(unittest.TestCase):
@@ -22,7 +24,8 @@ class AlphaProfiles(unittest.TestCase):
         pair = create_profiles(self.args)
         client = load_client(pair / "client/mist.json")
         peer = load_exit(pair / "exit/mist.json")
-        self.assertEqual(client.access_key, peer.access_key)
+        self.assertIsNone(peer.access_key)
+        self.assertEqual(load_keys(peer.registry), {hashlib.sha256(client.access_key).digest()})
         self.assertEqual(len(client.access_key), 32)
         self.assertEqual(set(p.name for p in client.directory.iterdir()),
                          {"mist.json", "carrier.crt", "server.crt", "hysteria-a.json", "hysteria-b.json"})
@@ -44,6 +47,19 @@ class AlphaProfiles(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "already exists"):
             create_profiles(self.args)
         self.assertEqual(sentinel.read_bytes(), b"existing")
+
+    def test_upgrade_preserves_legacy_client_identity_and_original_exit(self):
+        pair = create_profiles(self.args)
+        client = load_client(pair / "client/mist.json")
+        old_path = pair / "exit/mist.json"
+        old_path.write_text(json.dumps(dict(version=1, role="exit", listen_port=17870, origin_port=18000,
+                                            access_key=client.access_key.hex())))
+        backup = old_path.read_bytes()
+        managed = upgrade_exit(old_path, self.base / "upgraded")
+        config = load_exit(managed / "mist.json")
+        self.assertEqual(load_keys(config.registry), {hashlib.sha256(client.access_key).digest()})
+        self.assertEqual(old_path.read_bytes(), backup)
+        self.assertEqual((managed / "carrier.key").read_bytes(), (old_path.parent / "carrier.key").read_bytes())
 
     def test_unsupported_or_ambiguous_configuration_is_rejected(self):
         path = self.base / "mist.json"

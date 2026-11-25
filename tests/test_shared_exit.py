@@ -3,6 +3,8 @@
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 import gc
+import hashlib
+import secrets
 import select
 import socket
 import ssl
@@ -15,7 +17,8 @@ import weakref
 
 from lab.certs import make_cert
 from lab.session_client import SessionClient
-from lab.session_wire import STREAM_ALPN, STREAM_CONTROL_ALPN, recv_msg, send_msg
+from lab.session_exit import SessionExit
+from lab.session_wire import GRANT_ALPN, STREAM_ALPN, STREAM_CONTROL_ALPN, read_grant_secret, recv_msg, send_msg
 from lab.shared_exit import SharedExit
 
 
@@ -33,6 +36,8 @@ class SharedExitTests(unittest.TestCase):
         cls.tls.set_alpn_protocols([STREAM_ALPN])
         cls.control_tls = ssl.create_default_context(cafile=str(cert))
         cls.control_tls.set_alpn_protocols([STREAM_CONTROL_ALPN])
+        cls.grant_tls = ssl.create_default_context(cafile=str(cert))
+        cls.grant_tls.set_alpn_protocols([GRANT_ALPN])
 
     def setUp(self):
         self.stack = ExitStack()
@@ -83,6 +88,120 @@ class SharedExitTests(unittest.TestCase):
         self.assertEqual(recv_msg(channel), ("D", 1, 0, offset + len(payload), b""))
         with origin.makefile("rb") as reader:
             self.assertEqual(reader.read(len(payload)), payload)
+
+    def profile_grant(self, shared, key):
+        with socket.create_connection((HOST, shared.port), 3) as raw:
+            with self.grant_tls.wrap_socket(raw, server_hostname="localhost") as channel:
+                self.assertEqual(channel.selected_alpn_protocol(), GRANT_ALPN)
+                channel.sendall(key)
+                return read_grant_secret(channel, time.monotonic() + 3)
+
+    def test_revoke_invalidates_active_standby_and_unused_grants_of_only_one_profile(self):
+        origin = self.listener()
+        first, other = secrets.token_bytes(32), secrets.token_bytes(32)
+        other_hash = hashlib.sha256(other).digest()
+        hashes = frozenset((hashlib.sha256(first).digest(), other_hash))
+        shared = self.shared(origin_port=origin.getsockname()[1], allowed_key_hashes=hashes)
+        active, unused = (self.profile_grant(shared, first) for _ in range(2))
+        owner, peer = self.open(shared, active, origin)
+        neighbor, neighbor_peer = self.open(shared, self.profile_grant(shared, other), origin)
+        standby = self.channel(shared, control=True)
+        send_msg(standby, "H", 1, 0, 0, active)
+        self.assertEqual(recv_msg(standby), ("J", 1, 0, 0, b""))
+
+        with socket.create_connection((HOST, shared.port), 3) as raw:
+            with self.grant_tls.wrap_socket(raw, server_hostname="localhost") as incomplete:
+                incomplete.sendall(first[:-1])
+                shared.replace_allowed_keys(frozenset((other_hash,)))
+                incomplete.sendall(first[-1:])
+                self.assertEqual(incomplete.recv(1), b"")
+        self.assertEqual(peer.recv(1), b"")
+        self.rejected(owner, "D", 1, 0, 0, b"revoked")
+        self.rejected(standby, "Q", 1, 0, 0, active)
+        self.wait_for(lambda: shared.snapshot()["issued_sessions"] == 1, "revoked slots retained")
+        self.assertEqual(shared.snapshot()["terminal_counts"].get("revoked"), 1)
+        self.data(neighbor, neighbor_peer, b"neighbor")
+        self.assertEqual(len(self.profile_grant(shared, other)), 32)
+        with self.assertRaises(ConnectionError):
+            self.profile_grant(shared, first)
+        shared.replace_allowed_keys(hashes)
+        for token in (active, unused):
+            self.rejected(self.channel(shared), "O", 1, 0, 0, token)
+            self.rejected(self.channel(shared), "R", 2, 0, 0, token)
+        self.assertFalse(select.select([origin], [], [], 0)[0])
+        fresh, fresh_peer = self.open(shared, self.profile_grant(shared, first), origin)
+        self.data(fresh, fresh_peer, b"new grant")
+
+    def test_revoke_during_initial_acquire_or_failed_open_cleanup_cannot_restore_token(self):
+        origin = self.listener()
+        key = secrets.token_bytes(32)
+        hashes = frozenset((hashlib.sha256(key).digest(),))
+        shared = self.shared(origin_port=origin.getsockname()[1], allowed_key_hashes=hashes)
+        for phase in ("acquired", "disposing"):
+            with self.subTest(phase=phase), ExitStack() as gates:
+                token = self.profile_grant(shared, key)
+                paused, resume = threading.Event(), threading.Event()
+
+                def hold():
+                    paused.set()
+                    if not resume.wait(3):
+                        raise AssertionError("test did not resume the handler")
+
+                if phase == "acquired":
+                    acquire = shared._listener.acquire_session
+
+                    def pause_acquire(channel, frame):
+                        state = acquire(channel, frame)
+                        hold()
+                        return state
+
+                    gates.enter_context(patch.object(shared._listener, "acquire_session", pause_acquire))
+                else:
+                    close = SessionExit.close_state
+
+                    def pause_close(state):
+                        hold()
+                        close(state)
+
+                    gates.enter_context(patch.object(SessionExit, "close_state", pause_close))
+                gates.callback(resume.set)
+                # An O over the standby protocol fails after lookup and normally preserves its grant.
+                channel = self.channel(shared, control=phase == "disposing")
+                send_msg(channel, "O", 1, 0, 0, token)
+                self.assertTrue(paused.wait(3))
+                shared.replace_allowed_keys(frozenset())
+                shared.replace_allowed_keys(hashes)
+                resume.set()
+                self.wait_for(lambda: shared.snapshot()["issued_sessions"] == 0, "old grant reclaimed as valid")
+            self.rejected(self.channel(shared), "O", 1, 0, 0, token)
+            self.assertFalse(select.select([origin], [], [], 0)[0])
+
+    def test_capacity_retry_rechecks_the_profile_after_revocation(self):
+        origin = self.listener()
+        key = secrets.token_bytes(32)
+        shared = self.shared(max_sessions=1, origin_port=origin.getsockname()[1],
+                             allowed_key_hashes=frozenset((hashlib.sha256(key).digest(),)))
+        self.profile_grant(shared, key)
+        sweep = shared._sweep
+        paused, resume = threading.Event(), threading.Event()
+
+        def pause_grant_sweep():
+            if threading.current_thread() is not shared._thread:
+                paused.set()
+                if not resume.wait(3):
+                    raise AssertionError("test did not resume grant issuance")
+            sweep()
+
+        with patch.object(shared, "_sweep", pause_grant_sweep), ThreadPoolExecutor(1) as workers:
+            request = workers.submit(self.profile_grant, shared, key)
+            try:
+                self.assertTrue(paused.wait(3))
+                shared.replace_allowed_keys(frozenset())
+            finally:
+                resume.set()
+            with self.assertRaises(ConnectionError):
+                request.result(timeout=3)
+        self.assertEqual(shared.snapshot()["issued_sessions"], 0)
 
     def test_real_clients_keep_independent_origins_and_payloads(self):
         shared = self.shared(max_sessions=2)

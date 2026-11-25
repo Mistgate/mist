@@ -20,6 +20,27 @@ GRANT_TIMEOUT = 3.0
 _log_lock = threading.Lock()
 
 
+class _UnsupportedGrantProtocol(ssl.SSLError):
+    """The exit completed TLS without negotiating the required grant protocol."""
+
+
+def _failure_fields(error, phase):
+    fields = {"reason": type(error).__name__}
+    if isinstance(error, ssl.SSLCertVerificationError):
+        code = getattr(error, "verify_code", None)
+        if type(code) is int:
+            fields["verify_code"] = code
+            if code == 10:  # OpenSSL X509_V_ERR_CERT_HAS_EXPIRED
+                fields["certificate"] = "expired"
+    elif phase == "grant" and isinstance(error, ssl.SSLError):
+        # Some TLS servers send an alert instead of completing the handshake without ALPN.
+        if isinstance(error, _UnsupportedGrantProtocol) or getattr(error, "reason", None) in (
+            "NO_APPLICATION_PROTOCOL", "TLSV1_ALERT_NO_APPLICATION_PROTOCOL",
+        ):
+            fields.update(reason="SSLError", alpn="unsupported_grant_protocol")
+    return fields
+
+
 def _log(session_id, event, **fields):
     parts = [f"session={session_id}", f"event={event}"]
     parts.extend(f"{key}={value}" for key, value in fields.items())
@@ -33,7 +54,7 @@ def _request_grant(config, context):
         raw.settimeout(_remaining(deadline))
         with context.wrap_socket(raw, server_hostname="localhost") as channel:
             if channel.selected_alpn_protocol() != GRANT_ALPN:
-                raise ssl.SSLError("exit did not negotiate grant protocol")
+                raise _UnsupportedGrantProtocol("exit did not negotiate grant protocol")
             channel.settimeout(_remaining(deadline))
             channel.sendall(config.access_key)
             return read_grant_secret(channel, deadline)
@@ -52,7 +73,7 @@ def _serve_application(app, session_id, config, grant_tls, stop_event):
             client.run_socket(app, stop_event=stop_event, on_path_event=on_path_event)
         except (ValueError, OSError) as exc:
             if not stop_event.is_set():
-                _log(session_id, "terminal", result="failed", phase=phase, reason=type(exc).__name__)
+                _log(session_id, "terminal", result="failed", phase=phase, **_failure_fields(exc, phase))
                 return
         _log(session_id, "terminal", result="stopped" if stop_event.is_set() else "closed")
 

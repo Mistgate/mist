@@ -1,6 +1,7 @@
 """Verify one curl GET from the packaged Windows client to the packaged Linux exit in WSL2."""
 
 import argparse
+import base64
 from contextlib import ExitStack, contextmanager
 from datetime import datetime, timezone
 import hashlib
@@ -22,7 +23,7 @@ from run_alpha_check import (BODIES, CUT, ROOT, allocate_ports, attached, file_s
 from lab.wsl_udp_bridge import GuestUDPBridge
 
 
-PROFILE_FILES = ("mist.json", "server.crt", "server.key", "carrier.crt", "carrier.key",
+PROFILE_FILES = ("mist.json", "access.sqlite3", "server.crt", "server.key", "carrier.crt", "carrier.key",
                  "hysteria-a.json", "hysteria-b.json")
 ROUTE = "/file.bin"
 
@@ -48,13 +49,13 @@ def linux_peer(args):
         _, exit_port, _, _, udp_a, udp_b = allocate_ports(origin.server_port)
         send(sys.stdout, dict(event="origin", port=origin.server_port, exit_port=exit_port,
                               udp_a=udp_a, udp_b=udp_b))
-        line = sys.stdin.readline(32768)
+        line = sys.stdin.readline(256 * 1024)
         if not line:
             return  # The host closed its control pipe before profile initialization.
         profile = json.loads(line)
         require(set(profile) == set(PROFILE_FILES), "Invalid exit profile files")
         for name in PROFILE_FILES:
-            (directory / name).write_text(profile[name], encoding="utf-8")
+            (directory / name).write_bytes(base64.b64decode(profile[name], validate=True))
         bundle = args.bundle_dir / "mist-exit.pyz"
         proc = start_service(stack, directory, "exit", [sys.executable, "-u", bundle, "--config",
                              directory / "mist.json", "--hysteria", binary], directory, "READY exit", mist=True)
@@ -137,7 +138,8 @@ def check(args):
                         "--listen-port", str(listen), "--entry-a", str(a), "--entry-b", str(b),
                         "--udp-a", str(guest["udp_a"]), "--udp-b", str(guest["udp_b"])],
                        cwd=tmp, check=True, stdout=subprocess.DEVNULL, timeout=30)
-        send(pipe, {name: (profiles / "exit" / name).read_text() for name in PROFILE_FILES})
+        send(pipe, {name: base64.b64encode((profiles / "exit" / name).read_bytes()).decode("ascii")
+                    for name in PROFILE_FILES})
         receive("ready")
         bridges = {}
         for label in ("a", "b"):

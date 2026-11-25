@@ -20,8 +20,10 @@ class _Grant:
     token: bytes
     origin_port: int
     expires_at: float
+    owner_hash: bytes | None
     session: SessionExit | None = None
     channels: set = field(default_factory=set)
+    revoked: bool = False
     disposing: bool = False
 
 
@@ -30,12 +32,13 @@ class _SharedHandler(_Handler):
         if channel.selected_alpn_protocol() != GRANT_ALPN:
             return super().handle_protocol(channel, deadline)
         pool = self.server.session
-        if not hmac.compare_digest(read_grant_secret(channel, deadline), pool.access_key):
+        key = read_grant_secret(channel, deadline)
+        if pool.access_key is not None and not hmac.compare_digest(key, pool.access_key):
             return
         try:
-            token = pool.issue(pool.origin_port)
+            token = pool.issue(pool.origin_port, owner_hash=hashlib.sha256(key).digest())
         except RuntimeError:
-            # Capacity and shutdown both end the single-request grant exchange.
+            # Denial, capacity and shutdown all end the single-request exchange.
             return
         channel.sendall(token)
 
@@ -62,7 +65,7 @@ class SharedExit:
     def __init__(self, tempdir, *, ttl=15, max_sessions=64, max_channels=256,
                  bind_host=HOST, allowed_peers=None, reply_coalesce_seconds=DEFAULT_REPLY_COALESCE_SECONDS,
                  fit_tls_record=False, bulk_download=False, bulk_read_bytes=BULK_DOWN_DATA,
-                 listen_port=0, access_key=None, origin_port=None):
+                 listen_port=0, access_key=None, allowed_key_hashes=None, origin_port=None):
         if not math.isfinite(ttl) or ttl <= 0:
             raise ValueError("ttl must be positive and finite")
         if type(max_sessions) is not int or max_sessions < 1 or type(max_channels) is not int or max_channels < 1:
@@ -71,11 +74,15 @@ class SharedExit:
             raise ValueError("an external bind requires explicit benchmark peers")
         if type(listen_port) is not int or not 0 <= listen_port <= 65535:
             raise ValueError("invalid listener port")
-        if (access_key is None) != (origin_port is None):
-            raise ValueError("grant provisioning requires both access_key and origin_port")
-        if access_key is not None:
-            if not isinstance(access_key, bytes) or len(access_key) != 32:
-                raise ValueError("grant access key must be 32 bytes")
+        if access_key is not None and allowed_key_hashes is not None:
+            raise ValueError("choose one source of grant credentials")
+        if (access_key is None and allowed_key_hashes is None) != (origin_port is None):
+            raise ValueError("grant provisioning requires credentials and an origin port")
+        if access_key is not None and (not isinstance(access_key, bytes) or len(access_key) != 32):
+            raise ValueError("grant access key must be 32 bytes")
+        if allowed_key_hashes is not None:
+            self._check_hashes(allowed_key_hashes)
+        if origin_port is not None:
             if type(origin_port) is not int or not 1 <= origin_port <= 65535:
                 raise ValueError("invalid origin port")
             if bind_host != HOST:
@@ -91,6 +98,7 @@ class SharedExit:
         self.bind_host = bind_host
         self.listen_port = listen_port
         self.access_key = access_key
+        self._allowed_key_hashes = allowed_key_hashes
         self.origin_port = origin_port
         self.allowed_peers = None if allowed_peers is None else frozenset(allowed_peers)
         self.stopping = threading.Event()
@@ -106,7 +114,7 @@ class SharedExit:
     def __enter__(self):
         if self._running or self.stopping.is_set():
             raise RuntimeError("shared exit instances have one lifecycle")
-        protocols = (GRANT_ALPN,) if self.access_key is not None else ()
+        protocols = (GRANT_ALPN,) if self.origin_port is not None else ()
         tls = server_tls(self.tempdir, bulk_download=self.bulk_download, additional_protocols=protocols)
         self._listener = _SharedListener(tls, self)
         self.port = self._listener.server_address[1]
@@ -138,21 +146,51 @@ class SharedExit:
             self._running = False
         self._listener.session = None
 
-    def issue(self, origin_port):
+    @staticmethod
+    def _check_hashes(hashes):
+        if not isinstance(hashes, frozenset) or any(not isinstance(h, bytes) or len(h) != 32 for h in hashes):
+            raise ValueError("expected a frozenset of SHA-256 credential digests")
+
+    def replace_allowed_keys(self, hashes):
+        """Apply a registry snapshot. Re-enabling a key only permits fresh grants."""
+        self._check_hashes(hashes)
+        with self._lock:
+            if self._allowed_key_hashes is None:
+                raise RuntimeError("this exit does not use a credential registry")
+            if hashes == self._allowed_key_hashes:
+                return
+            self._allowed_key_hashes = hashes
+            retired = []
+            for entry in self._entries.values():
+                if not entry.revoked and entry.owner_hash not in hashes:
+                    entry.revoked = True
+                    if entry.session is not None:
+                        # An attachment may have passed lookup and be waiting for the state lock.
+                        entry.session.stopping.set()
+                    retired.append(entry)
+        for entry in retired:
+            self._retire(entry)
+
+    def issue(self, origin_port, *, owner_hash=None):
         """Reserve one slot for an origin chosen by the local operator, with an unused-grant TTL."""
         if type(origin_port) is not int or not 1 <= origin_port <= 65535:
             raise ValueError("invalid origin port")
-        self._sweep()
-        with self._lock:
-            if not self._running or self.stopping.is_set():
-                raise RuntimeError("shared exit is not running")
-            if len(self._entries) >= self.max_sessions:
-                raise RuntimeError("shared exit session capacity reached")
-            token = secrets.token_bytes(32)
-            while token in self._entries:
-                token = secrets.token_bytes(32)
-            self._entries[token] = _Grant(token, origin_port, time.monotonic() + self.ttl)
-            return token
+        for attempt in range(2):
+            with self._lock:
+                if not self._running or self.stopping.is_set():
+                    raise RuntimeError("shared exit is not running")
+                if self._allowed_key_hashes is not None and owner_hash not in self._allowed_key_hashes:
+                    raise RuntimeError("grant credential denied")
+                if len(self._entries) < self.max_sessions:
+                    token = secrets.token_bytes(32)
+                    while token in self._entries:
+                        token = secrets.token_bytes(32)
+                    self._entries[token] = _Grant(token, origin_port, time.monotonic() + self.ttl, owner_hash)
+                    return token
+            if attempt == 0:
+                # Only an authorized request at capacity needs an off-cycle expiry sweep.
+                self._sweep()
+        raise RuntimeError("shared exit session capacity reached")
 
     def _acquire(self, channel, frame):
         operation, epoch, pos, ack, payload = frame
@@ -161,7 +199,7 @@ class SharedExit:
         token = payload[:32]
         with self._lock:
             entry = self._entries.get(token)
-            if self.stopping.is_set() or entry is None or entry.disposing:
+            if self.stopping.is_set() or entry is None or entry.disposing or entry.revoked:
                 raise FrameError("unknown or retired session")
             if entry.session is None:
                 if time.monotonic() >= entry.expires_at:
@@ -192,7 +230,7 @@ class SharedExit:
                 return
             entry.channels.discard(channel)
             state = entry.session
-            terminal = state._terminal is not None or self.stopping.is_set()
+            terminal = entry.revoked or state._terminal is not None or self.stopping.is_set()
             unopened = state._epoch == 0 and not terminal
         if terminal or unopened:
             self._retire(entry, expected_state=state, preserve_grant=unopened)
@@ -207,6 +245,8 @@ class SharedExit:
             if state is None:
                 del self._entries[entry.token]
                 return
+            preserve_grant = preserve_grant and not entry.revoked
+            origin = state._origin if entry.revoked else None
             if entry.channels:
                 if preserve_grant:
                     return  # Another initial attachment is already using the state.
@@ -214,7 +254,10 @@ class SharedExit:
             else:
                 channels = ()
                 entry.disposing = True
-        for channel in channels:
+        # Interrupt handlers without holding the pool lock or waiting for a session lock.
+        # An in-flight origin connect is also cleaned up by the releasing handler.
+        sockets = channels if origin is None else (*channels, origin)
+        for channel in sockets:
             try:
                 socket.socket.shutdown(channel, socket.SHUT_RDWR)
             except OSError:
@@ -226,9 +269,11 @@ class SharedExit:
         reason = state._terminal or ("unopened" if preserve_grant else "shutdown")
         state.close_state()
         with self._lock:
+            if entry.revoked:
+                reason = "revoked"
             self._closed += 1
             self._terminal_counts[reason] = self._terminal_counts.get(reason, 0) + 1
-            if preserve_grant and not self.stopping.is_set():
+            if preserve_grant and not entry.revoked and not self.stopping.is_set():
                 entry.session = None
                 entry.disposing = False
             else:

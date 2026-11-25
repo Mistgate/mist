@@ -14,7 +14,7 @@ from unittest.mock import patch
 from lab.certs import make_cert
 from lab.session_client import _tls_context
 from lab.session_wire import GRANT_ALPN
-from mist_client import _request_grant, serve
+from mist_client import _request_grant, _serve_application, serve
 from mist_config import ClientProfile
 
 
@@ -32,6 +32,15 @@ class AlphaClientTests(unittest.TestCase):
     def setUp(self):
         self.key = secrets.token_bytes(32)
         self.token = secrets.token_bytes(32)
+
+    def grant_failure_log(self, error):
+        app, peer = socket.socketpair()
+        with (app, peer, patch("mist_client._request_grant", side_effect=error) as request,
+              patch("mist_client.print") as output):
+            _serve_application(app, 1, None, None, threading.Event())
+            request.assert_called_once()
+            output.assert_called_once()
+        return output.call_args.args[0]
 
     def exchange(self, server_alpn, respond, *, identity=None):
         server = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
@@ -74,12 +83,27 @@ class AlphaClientTests(unittest.TestCase):
                 return  # Windows may report a reset after an unused TLS session.
             self.assertEqual(data, b"")
 
-        with self.assertRaisesRegex(ssl.SSLError, "grant protocol"):
+        with self.assertRaisesRegex(ssl.SSLError, "grant protocol") as rejected:
             self.exchange("other/1", no_credential)
+        self.assertEqual(self.grant_failure_log(rejected.exception),
+                         "session=1 event=terminal result=failed phase=grant reason=SSLError alpn=unsupported_grant_protocol")
 
     def test_unrelated_certificate_with_same_hostname_is_rejected(self):
-        with self.assertRaises(ssl.SSLCertVerificationError):
+        with self.assertRaises(ssl.SSLCertVerificationError) as rejected:
             self.exchange(GRANT_ALPN, None, identity=self.foreign)
+        self.assertIn(f"reason=SSLCertVerificationError verify_code={rejected.exception.verify_code}",
+                      self.grant_failure_log(rejected.exception))
+
+    def test_expiry_and_tls_alerts_log_only_sanitized_diagnostics(self):
+        expired = ssl.SSLCertVerificationError(self.key.hex())
+        expired.verify_code = 10
+        self.assertEqual(self.grant_failure_log(expired),
+                         "session=1 event=terminal result=failed phase=grant reason=SSLCertVerificationError "
+                         "verify_code=10 certificate=expired")
+        unsupported = ssl.SSLError(self.token.hex())
+        unsupported.reason = "TLSV1_ALERT_NO_APPLICATION_PROTOCOL"
+        self.assertEqual(self.grant_failure_log(unsupported),
+                         "session=1 event=terminal result=failed phase=grant reason=SSLError alpn=unsupported_grant_protocol")
 
     def test_busy_listener_rejects_excess_and_stops_with_grant_pending(self):
         reports = []

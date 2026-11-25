@@ -10,6 +10,26 @@ from lab.session_exit import HOST
 from lab.shared_exit import SharedExit
 from mist_carriers import carriers
 from mist_config import load_exit
+from mist_registry import load_keys
+
+
+REGISTRY_POLL_SECONDS = 0.2
+
+
+def _reload_registry(server, path, was_readable):
+    try:
+        hashes = load_keys(path)
+    except (OSError, ValueError):
+        # A missing or malformed replacement must also terminate existing access.
+        server.replace_allowed_keys(frozenset())
+        if was_readable:
+            print("mist-exit: all profiles disabled because the registry is unreadable or invalid",
+                  file=sys.stderr, flush=True)
+        return False
+    server.replace_allowed_keys(hashes)
+    if not was_readable:
+        print("mist-exit: client registry restored", file=sys.stderr, flush=True)
+    return True
 
 
 def main(argv=None):
@@ -32,11 +52,16 @@ def main(argv=None):
         for signum in stop_signals:
             previous[signum] = signal.signal(signum, request_stop)
         with (SharedExit(config.directory, listen_port=config.listen_port,
-                         origin_port=config.origin_port, access_key=config.access_key) as server,
+                         origin_port=config.origin_port, access_key=config.access_key,
+                         allowed_key_hashes=frozenset() if config.registry is not None else None) as server,
               carriers(args.hysteria, config.directory, "server", stop=stopped)):
+            readable = True
+            if config.registry is not None:
+                readable = _reload_registry(server, config.registry, readable)
             print(f"READY exit {HOST}:{server.port}", flush=True)
-            while not stopped.wait(0.25):
-                pass
+            while not stopped.wait(REGISTRY_POLL_SECONDS):
+                if config.registry is not None:
+                    readable = _reload_registry(server, config.registry, readable)
     except (OSError, ValueError, RuntimeError) as exc:
         print(f"mist-exit: {exc}", file=sys.stderr)
         return 1
