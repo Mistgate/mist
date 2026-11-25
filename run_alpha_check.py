@@ -275,6 +275,10 @@ def attached(log, path):
     return re.findall(r"\bsession=(\d+) event=attached path=" + path + r"\b", log.read_text(errors="replace"))
 
 
+def closed_sessions(log):
+    return re.findall(r"\bsession=(\d+) event=terminal result=closed\b", log.read_text(errors="replace"))
+
+
 def check(hysteria, bundle_dir, managed=False, relay_b=False):
     curl = shutil.which("curl.exe" if os.name == "nt" else "curl")
     require(curl is not None, "curl executable missing")
@@ -349,6 +353,12 @@ def check(hysteria, bundle_dir, managed=False, relay_b=False):
         require(len(ids) == 1, "Could not identify the file session on A")
         session = ids.pop()
         overlap = finish_curl(begin("/overlap"), "/overlap")
+        # curl can exit on Content-Length before Mist finishes the final FIN/CLOSE
+        # exchange. Cut A only when the large download is the sole remaining session.
+        short_sessions = set(attached(log, "A")) - {session}
+        require(len(short_sessions) == 2, "Could not identify both completed short requests")
+        wait_for(lambda: set(closed_sessions(log)) == short_sessions,
+                 "Both short Mist sessions must close normally before cutting A")
         require(not attached(log, "B"), "A session moved to B before the injected fault")
         primary_alive, cut_primary = carriers.pop(("client", "A"))
         require(primary_alive(), "Carrier A exited before the cut")
@@ -363,8 +373,7 @@ def check(hysteria, bundle_dir, managed=False, relay_b=False):
         require(len(secondary) == 2 and secondary[0] == session and secondary[1] not in attached(log, "A"),
                 "A fresh request must attach to B exactly once without attaching to the stopped A")
         def all_closed():
-            events = log.read_text(errors="replace")
-            closed = re.findall(r"\bsession=(\d+) event=terminal result=closed\b", events)
+            closed = closed_sessions(log)
             return len(closed) == 4 and set(closed) == set(attached(log, "A") + secondary)
 
         wait_for(all_closed, "Client did not close all four sessions normally")
@@ -392,6 +401,7 @@ def check(hysteria, bundle_dir, managed=False, relay_b=False):
                                                     timeout=5).splitlines()[0],
             "hysteria_sha256": file_sha256(hysteria),
             "fault": {"action": "terminated Hysteria client A before origin released remaining bytes",
+                      "short_sessions_closed_before_cut": len(short_sessions),
                       "verified_curl_bytes_before_cut": CUT, "file_bytes_after_cut": resumed["bytes"] - CUT,
                       "same_session_paths": ["A", "B"], "session": int(session)},
             "new_session_after_fault": {"session": int(secondary[1]), "attached_paths": ["B"],

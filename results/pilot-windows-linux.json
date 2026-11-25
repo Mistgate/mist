@@ -1,17 +1,17 @@
 {
   "passed": true,
-  "finished_utc": "2026-11-25T13:16:02.581780+00:00",
+  "finished_utc": "2026-11-25T13:27:13.257285+00:00",
   "topology": "Windows curl and Mist client; two independent Hysteria 2 UDP pairs using local WSL stdio bridges; Linux Mist exit and gated HTTP origin",
   "carrier_destination": "each Windows Hysteria server address set to its bridge loopback port; Linux carriers bind loopback",
   "bridge_datagrams": {
     "a": {
-      "to_server": 145,
-      "from_server": 234,
+      "to_server": 146,
+      "from_server": 230,
       "flow_limit": 0
     },
     "b": {
-      "to_server": 813,
-      "from_server": 1373,
+      "to_server": 809,
+      "from_server": 1384,
       "flow_limit": 0
     }
   },

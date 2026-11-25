@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "finished_utc": "2026-11-25T13:20:55.059913+00:00",
+  "finished_utc": "2026-11-25T13:27:24.318487+00:00",
   "windows": "Windows-11-10.0.26200-SP0",
   "python": "3.14.3",
   "linux": {
@@ -29,10 +29,10 @@
     "lab/vm_exit.py": "3a93385d46f89cb4871b145c2ecbf1c2c783327aad3712c9901640930518453f",
     "lab/certs.py": "0ade545495180c4e61711b88884d3ab01d03f697c91470a655ea3e765de8bd78",
     "run_lab.py": "b34b37e40e6dff84c23367414a7d65293fee9fee748f7e51446f8265e3a0fb24",
-    "run_alpha_check.py": "01b60f1aab05d9d80b835933f41644be3594d8fd6f08b134230f0be8eb113723",
+    "run_alpha_check.py": "d16faa79e19cac396b2fbef062938bf87fc21538e474be4852682dfd00aee3c2",
     "run_parallel_recovery_check.py": "b6359088f43ce2e07a98b4b7bcaa23328104745ee3ef4c1eafc328df68caa592"
   },
-  "kit_sha256": "8e7c57d95816c3981fc000fbe82444deac57db15909a8ec90afd2e50e235822a",
+  "kit_sha256": "b076e405c73f7ae830664e706cc441976d267c11498135b54a3d4af4a5ac1981",
   "trials": {
     "healthy": {
       "passed": true,
@@ -82,8 +82,8 @@
       },
       "udp_datagram_deltas": {
         "a": {
-          "to_exit": 3726,
-          "from_exit": 6476
+          "to_exit": 3691,
+          "from_exit": 6461
         },
         "b": {
           "to_exit": 11,
@@ -245,12 +245,12 @@
       },
       "udp_datagram_deltas": {
         "a": {
-          "to_exit": 3,
-          "from_exit": 3
+          "to_exit": 0,
+          "from_exit": 0
         },
         "b": {
-          "to_exit": 3584,
-          "from_exit": 6291
+          "to_exit": 3547,
+          "from_exit": 6263
         }
       },
       "flows": [

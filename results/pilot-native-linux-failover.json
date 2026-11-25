@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "finished_utc": "2026-11-25T13:16:22.140619+00:00",
+  "finished_utc": "2026-11-25T13:27:44.532893+00:00",
   "topology": "single-host loopback: entry A direct, B via a second loopback IPv4 and UDP relay, one fixed HTTP origin",
   "platform": "Linux",
   "python": "3.14.10",
@@ -16,6 +16,7 @@
   "hysteria_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e",
   "fault": {
     "action": "terminated Hysteria client A before origin released remaining bytes",
+    "short_sessions_closed_before_cut": 2,
     "verified_curl_bytes_before_cut": 262144,
     "file_bytes_after_cut": 1835008,
     "same_session_paths": [
@@ -101,10 +102,10 @@
     }
   },
   "entry_routes": {
-    "a": "127.0.0.1:42832",
-    "b": "127.0.0.2:44566",
-    "b_forwarded_to": "127.0.0.1:44566",
-    "to_exit_datagrams": 842,
+    "a": "127.0.0.1:60970",
+    "b": "127.0.0.2:52192",
+    "b_forwarded_to": "127.0.0.1:52192",
+    "to_exit_datagrams": 836,
     "to_client_datagrams": 1617
   }
 }

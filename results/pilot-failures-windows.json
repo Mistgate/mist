@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "finished_utc": "2026-11-25T13:16:25.367967+00:00",
+  "finished_utc": "2026-11-25T13:27:36.839254+00:00",
   "platform": "Windows",
   "python": "3.14.3",
   "topology": "loopback",
@@ -21,7 +21,7 @@
         "received_bytes": 262144,
         "received_sha256": "d1b2588061ad48a3579aa2de69323ce3f544751c4cd0af2b207c630b68098664"
       },
-      "time_to_curl_exit_ms": 622.3,
+      "time_to_curl_exit_ms": 622.4,
       "client_terminal": {
         "phase": "session",
         "reason": "TimeoutError"
@@ -45,10 +45,10 @@
         "received_bytes": 262144,
         "received_sha256": "d1b2588061ad48a3579aa2de69323ce3f544751c4cd0af2b207c630b68098664"
       },
-      "time_to_curl_exit_ms": 12.0,
+      "time_to_curl_exit_ms": 24.9,
       "client_terminal": {
         "phase": "session",
-        "reason": "ConnectionResetError"
+        "reason": "ConnectionAbortedError"
       },
       "verified_bytes_before_fault": 262144,
       "advertised_bytes": 2097152,

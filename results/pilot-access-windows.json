@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "finished_utc": "2026-11-25T13:15:56.900120+00:00",
+  "finished_utc": "2026-11-25T13:27:08.646626+00:00",
   "topology": "loopback, two profile clients with two Hysteria 2 forwards each, two Hysteria 2 servers, one origin",
   "platform": "Windows",
   "python": "3.14.3",
@@ -46,7 +46,7 @@
   },
   "verified_bytes_per_active_curl_before_revocation": 262144,
   "advertised_bytes_per_download": 2097152,
-  "friend_disconnect_ms_from_revoke_command_start": 360.6,
+  "friend_disconnect_ms_from_revoke_command_start": 483.4,
   "friend_closed_before_origin_released_tail": true,
   "friend_active": {
     "path": "/friend.bin",
