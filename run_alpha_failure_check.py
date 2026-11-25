@@ -16,9 +16,9 @@ import sys
 import tempfile
 import time
 
-from run_access_check import STREAMS, prefix_received, serve_origin
-from run_alpha_check import (CUT, HOST, allocate_ports, attached, file_sha256, require, start_curl,
-                             start_service, wait_for)
+from run_access_check import STREAMS, curl_result, prefix_received, serve_origin
+from run_alpha_check import (CUT, HOST, allocate_ports, attached, cleanup_service, file_sha256, require,
+                             start_curl, start_service, stop_mist, terminate, wait_for, watch_child)
 
 
 ROOT = Path(__file__).resolve().parent
@@ -117,6 +117,75 @@ def failed_curl(job, expected, status):
             "received_sha256": file_sha256(body)}
 
 
+def refused_boot(tmp, name, args, diagnostic):
+    log = tmp / (name + ".log")
+    with ExitStack() as services:
+        with log.open("wb") as dest:
+            proc = subprocess.Popen(args, cwd=tmp, stdin=subprocess.DEVNULL, stdout=dest, stderr=subprocess.STDOUT,
+                                    creationflags=getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
+        services.callback(cleanup_service, proc, True)
+        def stopped():
+            require("READY client " not in log.read_text(errors="replace"), f"{name} accepted local clients")
+            return proc.poll() is not None
+        wait_for(stopped, f"{name} did not terminate", seconds=35)
+        require(proc.returncode != 0 and diagnostic in log.read_text(errors="replace"),
+                f"Expected a startup failure for {name}")
+        return {"exit_code": proc.returncode, "ready": False}
+
+
+def managed_startup(tmp, stack, scripts, profiles, hysteria, curl, listen, origin):
+    config = profiles / "client" / "mist.json"
+    client_cmd = [sys.executable, "-u", scripts["client"], "--config", config, "--hysteria", hysteria]
+    peer = profiles / "exit"
+    start_service(stack, tmp, "exit", [sys.executable, "-u", scripts["exit"], "--config", peer / "mist.json"],
+                  tmp, "READY exit", mist=True)
+
+    def server(label, name):
+        return start_service(stack, tmp, name, [hysteria, "server", "-c", f"hysteria-{label}.json"],
+                             peer, "server up and running")
+
+    servers = {"a": server("a", "server-a"), "b": server("b", "server-b")}
+    # A is healthy. B still must reject an untrusted server certificate.
+    b_config = config.parent / "hysteria-b.json"
+    original = b_config.read_bytes()
+    modified = json.loads(original)
+    modified["tls"]["ca"] = "server.crt"
+    b_config.write_text(json.dumps(modified), encoding="utf-8")
+    result = {"untrusted_carrier_b": refused_boot(tmp, "untrusted-b", client_cmd,
+                                                 "Hysteria client B exited during startup")}
+    b_config.write_bytes(original)
+    origin.release.set()
+    for missing, live in (("a", "b"), ("b", "a")):
+        terminate(servers[missing])
+        name = "client-only-" + live
+        client = start_service(stack, tmp, name, client_cmd, tmp, "READY client ", mist=True)
+        log = tmp / (name + ".log")
+        startup = log.read_text(errors="replace")
+        marker = f"DEGRADED client active={live.upper()} unavailable={missing.upper()} reason=carrier_connect_timeout"
+        require(marker in startup, f"Expected a degraded startup with only {live.upper()}")
+        pids = re.findall(r"^READY carrier client ([AB]) pid=(\d+)$", startup, re.M)
+        require(len(pids) == 1 and pids[0][0] == live.upper(), "Unexpected active client carriers")
+        with watch_child(int(pids[0][1])) as (alive, _):
+            route = "/owner.bin" if live == "b" else "/fresh-a"
+            result[name] = curl_result(start_curl(stack, curl, tmp, listen, route), route)
+            require(attached(log, live.upper()) == ["1"] and not attached(log, missing.upper()),
+                    f"Expected a single session attached to {live.upper()}")
+            result[name].update(startup=marker, shutdown=stop_mist(client))
+            wait_for(lambda: not alive(), "The managed Hysteria child survived client shutdown", seconds=3)
+            result[name]["carrier_children_after_shutdown"] = 0
+        if missing == "a":
+            servers["a"] = server("a", "server-a-restarted")
+    terminate(servers["a"])
+    result["both_carriers_unavailable"] = refused_boot(tmp, "no-carriers", client_cmd,
+                                                      "both Hysteria client paths are unavailable")
+    with origin.lock:
+        gets, accepts = list(origin.requests), len(origin.connections)
+    require([item["path"] for item in gets] == ["/owner.bin", "/fresh-a"] and
+            len({r["connection"] for r in gets}) == accepts == 2, "Unexpected origin traffic during managed startup")
+    result.update(origin_accepts=accepts, origin_gets=gets)
+    return result
+
+
 def scenario(scripts, hysteria, curl, fault):
     with tempfile.TemporaryDirectory(prefix="mist-failure-") as scratch, serve_origin() as origin, ExitStack() as stack:
         tmp = Path(scratch)
@@ -127,6 +196,8 @@ def scenario(scripts, hysteria, curl, fault):
                         "--exit-port", str(exit_port), "--entry-a", str(a), "--entry-b", str(b),
                         "--udp-a", str(udp_a), "--udp-b", str(udp_b)], cwd=tmp, check=True,
                        stdout=subprocess.DEVNULL, timeout=30)
+        if fault == "managed_client_startup":
+            return managed_startup(tmp, stack, scripts, profiles, hysteria, curl, listen, origin)
         outcome = {}
         if fault == "both_client_carriers_lost":
             outcome["unsupported_profile_versions"] = incompatible_versions(scripts, profiles)
@@ -192,7 +263,7 @@ def check(hysteria, bundle):
     curl = shutil.which("curl.exe" if os.name == "nt" else "curl")
     require(curl is not None, "curl executable missing")
     cases = {fault: scenario(scripts, hysteria, curl, fault)
-             for fault in ("both_client_carriers_lost", "exit_killed", "expired_exit_certificate")}
+             for fault in ("both_client_carriers_lost", "exit_killed", "expired_exit_certificate", "managed_client_startup")}
     cases["incompatible_profile_version"] = cases["both_client_carriers_lost"].pop("unsupported_profile_versions")
     return {"passed": True, "finished_utc": datetime.now(timezone.utc).isoformat(),
             "platform": platform.system(), "python": platform.python_version(), "topology": "loopback",

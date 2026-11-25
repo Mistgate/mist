@@ -19,6 +19,11 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Use the minimum supported Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.11'
+
       - name: Run unit tests
         run: python3 -m unittest discover -s tests -v
 
@@ -47,7 +52,7 @@ jobs:
       - name: Check failover through both packaged entries
         run: |
           cd "$RUNNER_TEMP/mist-alpha-ci"
-          python3 kit/run_alpha_check.py --bundle-dir kit --managed-carriers \
+          python3 kit/run_alpha_check.py --bundle-dir kit --managed-carriers --loopback-relay-b \
             --hysteria ./hysteria-linux-amd64 --output artifacts/failover.json
 
       - name: Check live profile revocation
@@ -58,9 +63,15 @@ jobs:
 
       - name: Check packaged failure handling
         run: |
-          ci="$RUNNER_TEMP/mist-alpha-ci"
-          python3 run_alpha_failure_check.py --bundle-dir "$ci/kit" --hysteria "$ci/hysteria-linux-amd64" \
-            --output "$ci/artifacts/failures.json"
+          cd "$RUNNER_TEMP/mist-alpha-ci"
+          python3 kit/run_alpha_failure_check.py --bundle-dir kit --hysteria ./hysteria-linux-amd64 \
+            --output artifacts/failures.json
+
+      - name: Check both trust layers and profile renewal
+        run: |
+          cd "$RUNNER_TEMP/mist-alpha-ci"
+          python3 kit/run_identity_check.py --bundle-dir kit --hysteria ./hysteria-linux-amd64 \
+            --output artifacts/identity.json
 
       - name: Save verified distribution and reports
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0

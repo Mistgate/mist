@@ -9,7 +9,8 @@ import threading
 from lab.session_exit import HOST
 from lab.shared_exit import SharedExit
 from mist_carriers import carriers
-from mist_config import load_exit
+from mist_config import load_exit, server_carriers
+from mist_identity import active_directory
 from mist_registry import load_keys
 
 
@@ -49,12 +50,15 @@ def main(argv=None):
     previous = {}
     try:
         config = load_exit(args.config)
+        directory = active_directory(config)
+        if args.hysteria:
+            server_carriers(directory, config.listen_port)
         for signum in stop_signals:
             previous[signum] = signal.signal(signum, request_stop)
-        with (SharedExit(config.directory, listen_port=config.listen_port,
+        with (SharedExit(directory, listen_port=config.listen_port,
                          origin_port=config.origin_port, access_key=config.access_key,
                          allowed_key_hashes=frozenset() if config.registry is not None else None) as server,
-              carriers(args.hysteria, config.directory, "server", stop=stopped)):
+              carriers(args.hysteria, directory, "server", stop=stopped)):
             readable = True
             if config.registry is not None:
                 readable = _reload_registry(server, config.registry, readable)

@@ -46,6 +46,37 @@ def _unique_keys(pairs):
     return obj
 
 
+def server_carriers(directory, exit_port):
+    """Read the two generated, single-service server configs before using them."""
+    carriers = []
+    for label in ("a", "b"):
+        filename = f"hysteria-{label}.json"
+        cfg = json.loads((directory / filename).read_text(encoding="utf-8-sig"), object_pairs_hook=_unique_keys)
+        acl = {"inline": [f"direct(127.0.0.1, tcp/{exit_port})", "reject(all)"]}
+        if not isinstance(cfg, dict) or cfg.get("acl") != acl:
+            raise ValueError(f"{filename} must restrict carrier access to the Mist exit port")
+        # Managed profiles contain just these settings. Reject extra directives,
+        # including differently cased aliases interpreted by the carrier parser.
+        if set(cfg) != {"listen", "auth", "tls", "acl"}:
+            raise ValueError(f"{filename} contains missing or unsupported server settings")
+        if cfg["tls"] != {"cert": "carrier.crt", "key": "carrier.key"}:
+            raise ValueError(f"{filename} must use the profile carrier certificate and key")
+        auth = cfg["auth"]
+        if (not isinstance(auth, dict) or set(auth) != {"type", "password"} or auth["type"] != "password"
+                or not isinstance(auth["password"], str) or not auth["password"]):
+            raise ValueError(f"{filename} requires a carrier password")
+        listen = cfg["listen"]
+        if not isinstance(listen, str) or ":" not in listen:
+            raise ValueError(f"{filename} requires a UDP listen port")
+        port = listen.rsplit(":", 1)[1]
+        if not port.isascii() or not port.isdecimal():
+            raise ValueError(f"invalid UDP port in {filename}")
+        carriers.append((port_number(int(port)), auth["password"]))
+    if carriers[0][0] == carriers[1][0]:
+        raise ValueError("carrier UDP ports must be distinct")
+    return carriers
+
+
 def _load(path, role, ports):
     path = Path(path).resolve()
     data = json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=_unique_keys)

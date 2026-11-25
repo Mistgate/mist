@@ -11,8 +11,9 @@ import unittest
 from unittest.mock import patch
 
 import mist_access
+import mist_exit
 from mist_config import load_client, load_exit
-from mist_init import initialize_exit
+from mist_init import initialize_exit, upgrade_exit
 from mist_registry import initialize, issuing, list_profiles, load_keys, revoke
 
 
@@ -137,6 +138,64 @@ class AccessAdminTests(unittest.TestCase):
         self.issue("alice", "alice")
         self.assertTrue((self.root / "alice/mist.json").is_file())
 
+    def test_issue_with_secondary_relay_address_and_json_result(self):
+        out = self.root / "relay-client"
+        opts = ("--name", "relay", "--output", out, "--server", "192.0.2.10", "--json")
+        rc, stdout, stderr = self.cli("issue", *opts, "--server-b", "0.0.0.0")
+        self.assertEqual((rc, json.loads(stdout)["error"], stderr), (1, "invalid_input", ""))
+        self.assertFalse(out.exists())
+        self.assertEqual(list_profiles(self.config.registry), [("owner", True)])
+        rc, stdout, stderr = self.cli("issue", *opts, "--server-b", "192.0.2.20")
+        self.assertEqual((rc, json.loads(stdout)["ok"], stderr), (0, True, ""))
+        for label, dest in (("a", "192.0.2.10:4433"), ("b", "192.0.2.20:4434")):
+            self.assertEqual(json.loads((out / f"hysteria-{label}.json").read_text())["server"], dest)
+
+    def test_commit_error_after_publication_removes_only_issued_bundle(self):
+        output = self.root / "alice"
+        sentinel = self.root / "retain.txt"
+        sentinel.write_bytes(b"unrelated file")
+        connect = sqlite3.connect
+
+        class FailedCommit(sqlite3.Connection):
+            def commit(conn):
+                self.assertTrue((output / "mist.json").is_file())
+                raise sqlite3.OperationalError("synthetic commit failure")
+
+        def connect_registry(database, **options):
+            if database.endswith("?mode=rw"):
+                options["factory"] = FailedCommit
+            return connect(database, **options)
+
+        with patch("mist_registry.sqlite3.connect", side_effect=connect_registry):
+            with self.assertRaisesRegex(ValueError, "synthetic commit failure"):
+                self.issue("alice", "alice")
+        self.assertFalse(output.exists())
+        self.assertEqual(sentinel.read_bytes(), b"unrelated file")
+        self.assertEqual(list_profiles(self.config.registry), [("owner", True)])
+        self.assertEqual(self.issue("alice", "alice"), output)
+
+    def test_managed_start_and_upgrade_reject_unrestricted_carrier_before_use(self):
+        carrier = self.peer / "hysteria-b.json"
+        settings = json.loads(carrier.read_text())
+        del settings["acl"]
+        carrier.write_text(json.dumps(settings))
+        errors = io.StringIO()
+        with (patch("mist_exit.SharedExit") as listener, patch("mist_exit.carriers") as start_carriers,
+              redirect_stderr(errors)):
+            rc = mist_exit.main(["--config", str(self.config_path), "--hysteria", "unused"])
+        self.assertEqual(rc, 1)
+        self.assertIn("restrict carrier access", errors.getvalue())
+        listener.assert_not_called()
+        start_carriers.assert_not_called()
+
+        self.config_path.write_text(json.dumps(dict(version=1, role="exit", listen_port=17870,
+                                                   origin_port=18000, access_key=self.owner.hex())))
+        output = self.root / "upgrade"
+        with self.assertRaisesRegex(ValueError, "restrict carrier access"):
+            upgrade_exit(self.config_path, output)
+        self.assertFalse(output.exists())
+        self.assertEqual(json.loads(carrier.read_text()), settings)
+
     def test_existing_directory_acl_and_legacy_config(self):
         directory = self.root / "existing"
         directory.mkdir()
@@ -177,6 +236,25 @@ class AccessAdminTests(unittest.TestCase):
         self.assertEqual(len(bundles), 2)
         keys = [load_client(p / "mist.json").access_key for p in bundles]
         self.assertEqual(load_keys(self.config.registry), frozenset(hashlib.sha256(k).digest() for k in [*keys, self.owner]))
+
+    def test_structured_errors_do_not_expose_paths_keys_or_partial_profiles(self):
+        args = ("--name", "owner", "--server", "192.0.2.2", "--output")
+        cases = [
+            ("revoke", ("--name", "unknown"), "unknown_profile"),
+            ("issue", (*args, self.root / "new"), "profile_exists"),
+            ("issue", (*args, self.peer), "output_exists"),
+            ("revoke", ("--name", "../invalid"), "invalid_input"),
+        ]
+        for operation, options, expected in cases:
+            with self.subTest(error=expected):
+                code, out, err = self.cli(operation, *options, "--json")
+                self.assertEqual((code, err), (1, ""))
+                self.assertEqual(json.loads(out), {"version": 1, "operation": operation, "ok": False, "error": expected})
+        self.assertFalse((self.root / "new").exists())
+        self.config.registry.unlink()
+        code, out, err = self.cli("list", "--json")
+        self.assertEqual((code, err), (1, ""))
+        self.assertEqual(json.loads(out), {"version": 1, "operation": "list", "ok": False, "error": "storage_error"})
 
 
 if __name__ == "__main__":

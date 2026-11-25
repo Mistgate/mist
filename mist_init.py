@@ -10,7 +10,7 @@ import shutil
 import tempfile
 
 from lab.certs import make_cert
-from mist_config import REGISTRY_FILE, REGISTRY_VERSION, VERSION, load_exit, port_number
+from mist_config import REGISTRY_FILE, REGISTRY_VERSION, VERSION, load_exit, port_number, server_carriers
 from mist_registry import initialize
 
 
@@ -21,22 +21,24 @@ def write_config(path, data):
         output.write("\n")
 
 
-def server_address(server):
+def server_address(server, option="--server"):
     address = IPv4Address(server)
-    if address.is_unspecified or address.is_multicast:
-        raise ValueError("--server requires a unicast destination IPv4")
+    if address.is_unspecified or address.is_multicast or int(address) == 0xffffffff:
+        raise ValueError(f"{option} requires a unicast destination IPv4")
     return address
 
 
-def write_client_bundle(directory, server, listen_port, entry_a, entry_b, exit_port, carriers, access_key):
+def write_client_bundle(directory, server, listen_port, entry_a, entry_b, exit_port, carriers, access_key, *, server_b=None):
     address = server_address(server)
+    secondary = address if server_b is None else server_address(server_b, "--server-b")
     if len({port_number(p) for p in (listen_port, entry_a, entry_b)}) != 3:
         raise ValueError("client TCP ports must be distinct")
     write_config(directory / "mist.json", dict(version=VERSION, access_key=access_key.hex(),
                  role="client", listen_port=listen_port, entry_a=entry_a, entry_b=entry_b))
-    for label, tcp, (udp, password) in zip(("a", "b"), (entry_a, entry_b), carriers, strict=True):
+    for label, tcp, destination, (udp, password) in zip(("a", "b"), (entry_a, entry_b),
+                                                        (address, secondary), carriers, strict=True):
         write_config(directory / f"hysteria-{label}.json", {
-            "server": f"{address}:{udp}", "auth": password,
+            "server": f"{destination}:{udp}", "auth": password,
             "tls": {"sni": "localhost", "ca": "carrier.crt"},
             "tcpForwarding": [{"listen": f"127.0.0.1:{tcp}", "remote": f"127.0.0.1:{exit_port}"}],
         })
@@ -74,6 +76,7 @@ def upgrade_exit(config_path, output):
         for name in ("server.crt", "server.key", "carrier.crt", "carrier.key", "hysteria-a.json", "hysteria-b.json"):
             shutil.copyfile(old.directory / name, stage / name)
             (stage / name).chmod(0o600)
+        server_carriers(stage, old.listen_port)
         initialize_exit(stage, old.listen_port, old.origin_port, old.access_key)
         publish_directory(stage, output)
     return output
@@ -81,6 +84,9 @@ def upgrade_exit(config_path, output):
 
 def create_profiles(args):
     address = server_address(args.server)
+    secondary = getattr(args, "server_b", None)
+    if secondary is not None:
+        secondary = server_address(secondary, "--server-b")
     groups = [[args.listen_port, args.entry_a, args.entry_b], [args.exit_port, args.origin_port],
               [args.udp_a, args.udp_b]]
     if address.is_loopback:
@@ -99,14 +105,16 @@ def create_profiles(args):
         client.mkdir(mode=0o700)
         peer.mkdir(mode=0o700)
         # Each layer has its own private key and each entry has its own password.
-        make_cert(peer, days=30)
+        make_cert(peer, days=30, profile_ca=True)
         shutil.copyfile(peer / "server.crt", client / "server.crt")
-        cert, key = make_cert(tmp, days=30)
+        cert, key = make_cert(tmp, days=30, profile_ca=True)
         shutil.copyfile(cert, client / "carrier.crt")
         cert.rename(peer / "carrier.crt")
         key.rename(peer / "carrier.key")
         owner_key = secrets.token_bytes(32)
         initialize_exit(peer, args.exit_port, args.origin_port, owner_key)
+        # A describes this exit. B may be an external relay forwarding to the
+        # same exit, so its advertised address never expands the exit's bind.
         bind_host = str(address) if address.is_loopback else "0.0.0.0"
         carriers = []
         for label, udp in (("a", args.udp_a), ("b", args.udp_b)):
@@ -119,7 +127,7 @@ def create_profiles(args):
                 "acl": {"inline": [f"direct(127.0.0.1, tcp/{args.exit_port})", "reject(all)"]},
             })
         write_client_bundle(client, address, args.listen_port, args.entry_a, args.entry_b,
-                            args.exit_port, carriers, owner_key)
+                            args.exit_port, carriers, owner_key, server_b=secondary)
         publish_directory(stage, dest)
     return dest
 
@@ -127,7 +135,8 @@ def create_profiles(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True, help="new, private profile directory")
-    parser.add_argument("--server", default="127.0.0.1", help="IPv4 of the Hysteria entries")
+    parser.add_argument("--server", default="127.0.0.1", help="IPv4 of entry A (also B by default)")
+    parser.add_argument("--server-b", help="client destination IPv4 for B, optionally a UDP relay to the same exit")
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--origin-port", type=int, help="port of the allowed loopback service on exit")
     action.add_argument("--upgrade-exit", type=Path, metavar="V1_CONFIG", help="convert a v1 exit into a new directory")

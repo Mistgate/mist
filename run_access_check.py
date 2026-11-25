@@ -121,8 +121,8 @@ def check(hysteria, bundle_dir):
         directories = {"exit": profiles / "exit", "owner": profiles / "client", "friend": tmp / "friend"}
 
         def cli(role, *args):
-            subprocess.run([sys.executable, scripts[role], *map(str, args)], cwd=tmp,
-                           check=True, timeout=30, stdout=subprocess.DEVNULL)
+            return subprocess.check_output([sys.executable, scripts[role], *map(str, args)], cwd=tmp,
+                                           timeout=30)
 
         def mist(name, role, config):
             return start_service(stack, tmp, name, [sys.executable, "-u", scripts[role], "--config", config],
@@ -135,8 +135,11 @@ def check(hysteria, bundle_dir):
             "--listen-port", owner, "--exit-port", exit_port, "--entry-a", owner_a, "--entry-b", owner_b,
             "--udp-a", udp_a, "--udp-b", udp_b)
         exit_process = mist("exit-initial", "exit", exit_config)
-        cli("access", "issue", "--config", exit_config, "--name", "friend", "--output", directories["friend"],
-            "--server", HOST, "--listen-port", friend, "--entry-a", friend_a, "--entry-b", friend_b)
+        issued = json.loads(cli("access", "issue", "--config", exit_config, "--name", "friend", "--output",
+                                directories["friend"], "--server", HOST, "--listen-port", friend,
+                                "--entry-a", friend_a, "--entry-b", friend_b, "--json"))
+        require(issued == {"version": 1, "operation": "issue", "ok": True, "name": "friend", "status": "enabled"},
+                "Unexpected issue response from the local access interface")
 
         # External carriers keep the same UDP transports live while restarting only the exit.
         services = []
@@ -154,7 +157,9 @@ def check(hysteria, bundle_dir):
         wait_for(lambda: prefix_received(original_owner, STREAMS["/owner.bin"]) and
                  prefix_received(original_friend, STREAMS["/friend.bin"]), "Both curl processes must receive a prefix")
         started = time.monotonic()
-        cli("access", "revoke", "--config", exit_config, "--name", "friend")
+        revocation = json.loads(cli("access", "revoke", "--config", exit_config, "--name", "friend", "--json"))
+        require(revocation == {"version": 1, "operation": "revoke", "ok": True, "name": "friend", "status": "revoked"},
+                "Unexpected revoke response from the local access interface")
         revoked = curl_result(original_friend, "/friend.bin")
         disconnect_ms = round((time.monotonic() - started) * 1000, 1)
         denied = curl_result(begin(friend, "/friend-new"), "/friend-new", denied=True)
@@ -167,6 +172,10 @@ def check(hysteria, bundle_dir):
         restarted = mist("exit-restarted", "exit", exit_config)
         fresh_after_restart = curl_result(begin(owner, "/owner-after-restart"), "/owner-after-restart")
         denied_after_restart = curl_result(begin(friend, "/friend-after-restart"), "/friend-after-restart", denied=True)
+        listing = json.loads(cli("access", "list", "--config", exit_config, "--json"))
+        require(listing == {"version": 1, "operation": "list", "ok": True, "profiles": [
+                {"name": "friend", "status": "revoked"}, {"name": "owner", "status": "enabled"}]},
+                "Unexpected persisted list from the local access interface")
         require(all(p.poll() is None for p in [restarted, *services]), "A supporting service exited unexpectedly")
         with origin.lock:
             gets = list(origin.requests)
@@ -182,6 +191,7 @@ def check(hysteria, bundle_dir):
             "curl_version": subprocess.check_output([curl, "--disable", "--version"], text=True, timeout=5).splitlines()[0],
             "hysteria_sha256": file_sha256(hysteria), "entry_points": "pyz" if bundle_dir else "source",
             "entry_point_sha256": {p.name: file_sha256(p) for p in scripts.values()},
+            "access_interface": {"issue": issued, "revoke": revocation, "list_after_restart": listing},
             "verified_bytes_per_active_curl_before_revocation": CUT, "advertised_bytes_per_download": len(STREAMS["/owner.bin"]),
             "friend_disconnect_ms_from_revoke_command_start": disconnect_ms,
             "friend_closed_before_origin_released_tail": True,

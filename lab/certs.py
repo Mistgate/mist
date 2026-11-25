@@ -20,11 +20,15 @@ def _openssl():
     raise RuntimeError("Install OpenSSL or Git for Windows to generate a loopback certificate.")
 
 
-def make_cert(tempdir, *, days=2):
+def make_cert(tempdir, *, days=2, profile_ca=False):
     """Return (cert, key) PEM paths in the caller's temporary directory."""
     directory = Path(tempdir).resolve()
     cert = directory / "server.crt"
     key = directory / "server.key"
+    # These self-issued endpoints are explicitly trusted by the client bundle.
+    # OpenSSL's system configuration may or may not mark them as CAs by default.
+    ca_extensions = ("-addext", "basicConstraints=critical,CA:TRUE,pathlen:0",
+                     "-addext", "keyUsage=critical,digitalSignature,keyCertSign") if profile_ca else ()
     result = subprocess.run(
         [
             _openssl(), "req", "-x509", "-newkey", "ec",
@@ -32,6 +36,7 @@ def make_cert(tempdir, *, days=2):
             "-sha256", "-subj", "/CN=localhost",
             "-addext", "subjectAltName=DNS:localhost,IP:127.0.0.1,IP:::1",
             "-addext", "extendedKeyUsage=serverAuth",
+            *ca_extensions,
             "-keyout", str(key), "-out", str(cert),
         ],
         capture_output=True, text=True,

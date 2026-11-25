@@ -48,28 +48,41 @@ def _log(session_id, event, **fields):
         print(" ".join(parts), file=sys.stderr, flush=True)
 
 
-def _request_grant(config, context):
-    deadline = time.monotonic() + GRANT_TIMEOUT
-    with socket.create_connection((HOST, config.entry_a), _remaining(deadline)) as raw:
-        raw.settimeout(_remaining(deadline))
-        with context.wrap_socket(raw, server_hostname="localhost") as channel:
+def _request_grant(config, context, paths=("A", "B"), *, stop_event=None):
+    ports = {"A": config.entry_a, "B": config.entry_b}
+    for path in paths:
+        deadline = time.monotonic() + GRANT_TIMEOUT
+        try:
+            with socket.create_connection((HOST, ports[path]), _remaining(deadline)) as raw:
+                raw.settimeout(_remaining(deadline))
+                channel = context.wrap_socket(raw, server_hostname="localhost")
+        except (ConnectionError, TimeoutError, ssl.SSLEOFError, ssl.SSLZeroReturnError):
+            if path == paths[-1] or (stop_event is not None and stop_event.is_set()):
+                raise
+            continue
+        # After authentication starts, a closed connection is indistinguishable
+        # from a denied grant or a lost reply. Never request a second token.
+        with channel:
             if channel.selected_alpn_protocol() != GRANT_ALPN:
                 raise _UnsupportedGrantProtocol("exit did not negotiate grant protocol")
             channel.settimeout(_remaining(deadline))
             channel.sendall(config.access_key)
-            return read_grant_secret(channel, deadline)
+            return read_grant_secret(channel, deadline), path
 
 
-def _serve_application(app, session_id, config, grant_tls, stop_event):
-    def on_path_event(name, epoch):
-        _log(session_id, name, path="A" if epoch == 1 else "B")
-
+def _serve_application(app, session_id, config, grant_tls, stop_event, paths=("A", "B")):
     with app:
         phase = "grant"
         try:
-            token = _request_grant(config, grant_tls)
+            token, initial_path = _request_grant(config, grant_tls, paths, stop_event=stop_event)
             phase = "session"
-            client = SessionClient((config.entry_a, config.entry_b), config.directory, token)
+            ports = {"A": config.entry_a, "B": config.entry_b}
+            order = (initial_path, *(path for path in paths if path != initial_path))
+
+            def on_path_event(name, epoch):
+                _log(session_id, name, path=order[epoch - 1])
+
+            client = SessionClient(tuple(ports[path] for path in order), config.directory, token)
             client.run_socket(app, stop_event=stop_event, on_path_event=on_path_event)
         except (ValueError, OSError) as exc:
             if not stop_event.is_set():
@@ -78,7 +91,7 @@ def _serve_application(app, session_id, config, grant_tls, stop_event):
         _log(session_id, "terminal", result="stopped" if stop_event.is_set() else "closed")
 
 
-def serve(config, stop_event=None):
+def serve(config, stop_event=None, *, paths=("A", "B")):
     """Listen until stop_event is set, then close active sessions and join workers."""
     if stop_event is None:
         stop_event = threading.Event()
@@ -101,7 +114,7 @@ def serve(config, stop_event=None):
                     _log(session_id, "terminal", result="rejected", reason="capacity")
                     continue
                 worker = threading.Thread(
-                    target=_serve_application, args=(app, session_id, config, grant_tls, stop_event),
+                    target=_serve_application, args=(app, session_id, config, grant_tls, stop_event, paths),
                     name=f"mist-client-{session_id}",
                 )
                 try:
@@ -133,8 +146,8 @@ def main(argv=None):
             if hasattr(signal, name):
                 signum = getattr(signal, name)
                 previous[signum] = signal.signal(signum, stop)
-        with carriers(args.hysteria, config.directory, "client", stop=stop_event):
-            serve(config, stop_event)
+        with carriers(args.hysteria, config.directory, "client", stop=stop_event) as paths:
+            serve(config, stop_event, paths=paths)
     except (OSError, ValueError, RuntimeError) as exc:
         print(f"mist-client: {exc}", file=sys.stderr)
         return 1

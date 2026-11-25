@@ -23,11 +23,13 @@ import time
 
 ROOT = Path(__file__).resolve().parent
 HOST = "127.0.0.1"
+RELAY_B = "127.0.0.2"
 CUT = 256 * 1024
 BODIES = {
     "/before": b"before failover\n",
     "/overlap": b"independent request during download\n",
     "/file.bin": hashlib.shake_256(b"standalone Mist curl check v1").digest(2 * 1024 * 1024),
+    "/cold-start.bin": hashlib.shake_256(b"standalone Mist fresh request on B").digest(256 * 1024),
 }
 
 
@@ -115,6 +117,41 @@ def allocate_ports(origin_port):
                     ports.append(port)
                     break
     return ports
+
+
+@contextmanager
+def loopback_relay_b(port):
+    """Relay the test's single Hysteria client B to the same port on the exit."""
+    target = (HOST, port)
+    counts = {"to_exit_datagrams": 0, "to_client_datagrams": 0}
+    stop = threading.Event()
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        sock.bind((RELAY_B, port))
+        sock.settimeout(0.1)
+
+        def forward():
+            client = None
+            while not stop.is_set():
+                try:
+                    payload, source = sock.recvfrom(65535)
+                except (TimeoutError, ConnectionResetError):
+                    continue
+                if source == target:
+                    if client is not None:
+                        sock.sendto(payload, client)
+                        counts["to_client_datagrams"] += 1
+                else:
+                    client = source
+                    sock.sendto(payload, target)
+                    counts["to_exit_datagrams"] += 1
+
+        worker = threading.Thread(target=forward, name="mist-check-loopback-relay")
+        worker.start()
+        try:
+            yield counts
+        finally:
+            stop.set()
+            worker.join()
 
 
 def terminate(process):
@@ -238,7 +275,7 @@ def attached(log, path):
     return re.findall(r"\bsession=(\d+) event=attached path=" + path + r"\b", log.read_text(errors="replace"))
 
 
-def check(hysteria, bundle_dir, managed=False):
+def check(hysteria, bundle_dir, managed=False, relay_b=False):
     curl = shutil.which("curl.exe" if os.name == "nt" else "curl")
     require(curl is not None, "curl executable missing")
     require(hysteria.is_file(), "Hysteria executable missing, supply --hysteria FILE")
@@ -251,7 +288,9 @@ def check(hysteria, bundle_dir, managed=False):
         children = stack.enter_context(ExitStack())
         port = origin.server_port
         listen, exit_port, entry_a, entry_b, udp_a, udp_b = allocate_ports(port)
+        relay_counts = stack.enter_context(loopback_relay_b(udp_b)) if relay_b else None
         init = subprocess.run([sys.executable, scripts["init"], "--output", profiles, "--server", HOST,
+                               *(["--server-b", RELAY_B] if relay_b else []),
                                "--origin-port", str(port), "--listen-port", str(listen), "--exit-port", str(exit_port),
                                "--entry-a", str(entry_a), "--entry-b", str(entry_b),
                                "--udp-a", str(udp_a), "--udp-b", str(udp_b)],
@@ -319,17 +358,21 @@ def check(hysteria, bundle_dir, managed=False):
         resumed = finish_curl(download, "/file.bin")
         require(attached(log, "B") == [session], "The file session did not attach to B exactly once")
 
+        fresh = finish_curl(begin("/cold-start.bin"), "/cold-start.bin")
+        secondary = attached(log, "B")
+        require(len(secondary) == 2 and secondary[0] == session and secondary[1] not in attached(log, "A"),
+                "A fresh request must attach to B exactly once without attaching to the stopped A")
         def all_closed():
             events = log.read_text(errors="replace")
             closed = re.findall(r"\bsession=(\d+) event=terminal result=closed\b", events)
-            return len(closed) == 3 and set(closed) == set(attached(log, "A"))
+            return len(closed) == 4 and set(closed) == set(attached(log, "A") + secondary)
 
-        wait_for(all_closed, "Client did not close all three sessions normally")
+        wait_for(all_closed, "Client did not close all four sessions normally")
         with origin.lock:
             requests = list(origin.requests)
             accepts = len(origin.connections)
-        require(accepts == 3 and len({x["connection"] for x in requests}) == 3 and
-                [x["path"] for x in requests] == ["/before", "/file.bin", "/overlap"],
+        require(accepts == 4 and len({x["connection"] for x in requests}) == 4 and
+                [x["path"] for x in requests] == ["/before", "/file.bin", "/overlap", "/cold-start.bin"],
                 "Origin expected one GET per accepted socket")
         require(all(alive() for alive, _ in carriers.values()), "A supporting carrier exited unexpectedly")
         shutdown = {"client": stop_mist(client), "exit": stop_mist(exit_process)}
@@ -337,7 +380,7 @@ def check(hysteria, bundle_dir, managed=False):
             terminate(p)
         wait_for(lambda: all(not alive() for alive, _ in carriers.values()),
                  "Carriers remained alive after shutdown", 3)
-        return {
+        report = {
             "passed": True, "finished_utc": datetime.now(timezone.utc).isoformat(),
             "topology": "localhost, two independent Hysteria 2 UDP server/client pairs, one fixed HTTP origin",
             "platform": platform.system(), "python": platform.python_version(),
@@ -351,9 +394,17 @@ def check(hysteria, bundle_dir, managed=False):
             "fault": {"action": "terminated Hysteria client A before origin released remaining bytes",
                       "verified_curl_bytes_before_cut": CUT, "file_bytes_after_cut": resumed["bytes"] - CUT,
                       "same_session_paths": ["A", "B"], "session": int(session)},
-            "curl": [first, resumed, overlap], "origin_accepts": accepts, "origin_gets": requests,
-            "closed_client_sessions": 3, "mist_shutdown": shutdown,
+            "new_session_after_fault": {"session": int(secondary[1]), "attached_paths": ["B"],
+                                        "path": fresh["path"], "verified_bytes": fresh["bytes"]},
+            "curl": [first, resumed, overlap, fresh], "origin_accepts": accepts, "origin_gets": requests,
+            "closed_client_sessions": 4, "mist_shutdown": shutdown,
         }
+        if relay_counts is not None:
+            require(all(relay_counts.values()), "Expected bidirectional datagrams through the B relay")
+            report["topology"] = "single-host loopback: entry A direct, B via a second loopback IPv4 and UDP relay, one fixed HTTP origin"
+            report["entry_routes"] = {"a": f"{HOST}:{udp_a}", "b": f"{RELAY_B}:{udp_b}",
+                                      "b_forwarded_to": f"{HOST}:{udp_b}", **relay_counts}
+        return report
 
 
 if __name__ == "__main__":
@@ -362,10 +413,11 @@ if __name__ == "__main__":
     parser.add_argument("--hysteria", type=Path, default=ROOT / ".tools" / default_binary)
     parser.add_argument("--bundle-dir", type=Path, help="Directory with mist-{init,client,exit}.pyz")
     parser.add_argument("--managed-carriers", action="store_true", help="Start carriers through Mist --hysteria")
+    parser.add_argument("--loopback-relay-b", action="store_true", help="test B through a second loopback IPv4 and a UDP relay")
     parser.add_argument("--output", type=Path, help="Write the verified JSON report here (default: stdout)")
     args = parser.parse_args()
     report = check(args.hysteria.resolve(), args.bundle_dir.resolve() if args.bundle_dir else None,
-                   args.managed_carriers)
+                   args.managed_carriers, args.loopback_relay_b)
     material = json.dumps(report, indent=2) + "\n"
     if args.output:
         args.output.parent.mkdir(exist_ok=True, parents=True)

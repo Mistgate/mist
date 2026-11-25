@@ -35,6 +35,24 @@ class AlphaProfiles(unittest.TestCase):
         for label in ("a", "b"):
             cfg = json.loads((peer.directory / f"hysteria-{label}.json").read_text())
             self.assertEqual(cfg["acl"]["inline"], [f"direct(127.0.0.1, tcp/{peer.listen_port})", "reject(all)"])
+            udp = self.args.udp_a if label == "a" else self.args.udp_b
+            client_cfg = json.loads((client.directory / f"hysteria-{label}.json").read_text())
+            self.assertEqual(client_cfg["server"], cfg["listen"])
+            self.assertEqual(cfg["listen"], f"127.0.0.1:{udp}")
+
+    def test_separate_b_destination_preserves_local_exit_binds_and_acl(self):
+        self.args.server_b = "224.0.0.1"
+        with self.assertRaisesRegex(ValueError, "server-b"):
+            create_profiles(self.args)
+        self.assertFalse(self.args.output.exists())
+        self.args.server_b = "192.0.2.9"
+        pair = create_profiles(self.args)
+        for label, address, udp in (("a", "127.0.0.1", self.args.udp_a), ("b", "192.0.2.9", self.args.udp_b)):
+            name = f"hysteria-{label}.json"
+            self.assertEqual(json.loads((pair / "client" / name).read_text())["server"], f"{address}:{udp}")
+            server = json.loads((pair / "exit" / name).read_text())
+            self.assertEqual(server["listen"], f"127.0.0.1:{udp}")
+            self.assertEqual(server["acl"]["inline"], [f"direct(127.0.0.1, tcp/{self.args.exit_port})", "reject(all)"])
 
     def test_existing_profiles_survive_and_failed_init_leaves_no_partial_pair(self):
         with patch("mist_init.make_cert", side_effect=RuntimeError("interrupted")):

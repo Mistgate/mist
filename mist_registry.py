@@ -8,6 +8,18 @@ import re
 import sqlite3
 
 
+class ProfileExists(ValueError):
+    pass
+
+
+class UnknownProfile(ValueError):
+    pass
+
+
+class RegistryUnavailable(ValueError):
+    pass
+
+
 def _check_name(name):
     if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}", name):
         raise ValueError("profile name must start with an ASCII letter or digit and contain "
@@ -22,7 +34,7 @@ def _insert(db, name, raw_key):
         db.execute("INSERT INTO profiles(name, key_digest, enabled) VALUES (?, ?, 1)",
                    (name, sha256(raw_key).digest()))
     except sqlite3.IntegrityError as exc:
-        raise ValueError("profile name or key already exists") from exc
+        raise ProfileExists("profile name or key already exists") from exc
 
 
 @contextmanager
@@ -35,7 +47,7 @@ def _connection(path, *, write=False):
             yield db
             db.commit()
     except sqlite3.Error as exc:
-        raise ValueError(f"cannot access Mist registry: {exc}") from exc
+        raise RegistryUnavailable(f"cannot access Mist registry: {exc}") from exc
 
 
 def initialize(path, name, raw_key):
@@ -99,4 +111,4 @@ def revoke(path, name):
     with _connection(path, write=True) as db:
         _check_version(db)
         if not db.execute("UPDATE profiles SET enabled = 0 WHERE name = ?", (name,)).rowcount:
-            raise ValueError("unknown profile name")
+            raise UnknownProfile("unknown profile name")

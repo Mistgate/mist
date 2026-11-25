@@ -135,8 +135,9 @@ class SessionClient:
                  stream_probe_interval=DEFAULT_STREAM_PROBE_INTERVAL, fit_tls_record=False,
                  bulk_download=False):
         self._ports = tuple(ports)
-        if len(self._ports) != 2 or any(not 0 < p < 65536 for p in self._ports):
-            raise ValueError("expected two loopback TCP entry ports")
+        if len(self._ports) not in (1, 2) or any(not 0 < p < 65536 for p in self._ports):
+            raise ValueError("expected one or two loopback TCP entry ports")
+        adaptive = adaptive and len(self._ports) == 2
         if len(token) != 32 or not isinstance(token, bytes):
             raise ValueError("expected a 32-byte session token")
         if not math.isfinite(path_timeout) or path_timeout <= 0:
@@ -472,7 +473,7 @@ class SessionClient:
                 if _fatal_tls(exc):
                     raise
                 self._event("path_failed", epoch, reason=type(exc).__name__)
-                if epoch == 2:
+                if epoch == len(self._ports):
                     raise
                 continue
             with channel:
@@ -504,7 +505,7 @@ class SessionClient:
                         if _fatal_tls(exc):
                             raise
                         self._event("path_failed", epoch, reason=type(exc).__name__)
-                        if epoch == 2:
+                        if epoch == len(self._ports):
                             raise
                         break
                     if kind not in ("D", "C") or seen_epoch != epoch or pos != self._down:
@@ -597,7 +598,7 @@ class SessionClient:
                 if _fatal_tls(exc):
                     raise
                 self._event("path_failed", epoch, reason=type(exc).__name__)
-                if epoch == 2:
+                if epoch == len(self._ports):
                     raise
                 return False
             if kind not in ("D", "E", "C") or seen_epoch != epoch or pos != self._down:
