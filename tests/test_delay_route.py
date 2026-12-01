@@ -30,10 +30,13 @@ class DelayRouteTests(unittest.TestCase):
             route._release_due()
             for name in ("request_queue", "reply_queue"):
                 self.assertEqual(route.snapshot()[name]["pending"], 2)
+            self.assertEqual(route.snapshot()["legs"][0]["bytes_from_exit"], 0)
             clock.monotonic.return_value = 5.420001
             route._release_due()
             for receiver in (client, server):
                 self.assertEqual([receiver.recv(16), receiver.recv(16)], [b"early", b"late"])
+            leg_counts = route.snapshot()["legs"][0]
+            self.assertEqual((leg_counts["bytes_to_exit"], leg_counts["bytes_from_exit"]), (9, 9))
             for name in ("request_queue", "reply_queue"):
                 timing = route.snapshot()[name]["hold"]
                 self.assertEqual((timing["held"], timing["released"]), (2, 2))

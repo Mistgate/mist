@@ -137,7 +137,8 @@ class _Route:
         self.queues = {direction: _DelayQueue() for direction in ("to_exit", "from_exit")}
         self.link = {}
         self.counts = {
-            sock: {"source_port": sock.getsockname()[1], "to_exit": 0, "from_exit": 0}
+            sock: {"source_port": sock.getsockname()[1], "to_exit": 0, "from_exit": 0,
+                   "bytes_to_exit": 0, "bytes_from_exit": 0}
             for sock in legs
         }
 
@@ -209,6 +210,7 @@ class _Route:
         sender = leg if direction == "to_exit" else self.front
         sender.sendto(data, address)
         self.counts[leg][direction] += 1
+        self.counts[leg]["bytes_" + direction] += len(data)
         if self.link:
             self.link[direction].forwarded += 1
 
