@@ -2,6 +2,7 @@
 
 import hmac
 import math
+import os
 import select
 import socket
 import socketserver
@@ -10,12 +11,44 @@ import threading
 import time
 from pathlib import Path
 
-from .session_wire import CONTROL_ALPN, FrameError, MAX_DATA, RESUME_ALPN, recv_msg, send_msg
+from .session_wire import (
+    BULK_ALPN, BULK_CONTROL_ALPN, BULK_DOWN_DATA, CONTROL_PROTOCOLS, STREAM_PROTOCOLS,
+    CONTROL_ALPN, FrameError, MAX_DATA, RECORD_FIT_DATA, RESUME_ALPN, STREAM_ALPN, STREAM_CONTROL_ALPN,
+    recv_msg, send_msg,
+)
 
 
 HOST = "127.0.0.1"
 MAX_CHANNELS = 4
 MAX_ATTACHMENTS = 2
+# Bound the extra origin wait to a small request and one waiting writer per session.
+SHORT_WRITE_BYTES = 2048
+DEFAULT_REPLY_COALESCE_SECONDS = 0.0
+
+
+def check_reply_coalesce(value):
+    if not isinstance(value, (int, float)) or not math.isfinite(value) or not 0 <= value <= .005:
+        raise ValueError("reply_coalesce_seconds must be between 0 and 0.005")
+    return value
+
+
+def check_bulk_read_bytes(value):
+    if type(value) is not int or not MAX_DATA <= value <= BULK_DOWN_DATA:
+        raise ValueError("bulk_read_bytes must be an integer from 16384 to 24576")
+    return value
+
+
+def server_tls(tempdir, *, bulk_download=False, additional_protocols=()):
+    """Use the same TLS and negotiated protocol settings for standalone and shared listeners."""
+    directory = Path(tempdir)
+    tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    tls.minimum_version = ssl.TLSVersion.TLSv1_3
+    protocols = [STREAM_CONTROL_ALPN, STREAM_ALPN, CONTROL_ALPN, RESUME_ALPN]
+    if bulk_download:
+        protocols[:0] = [BULK_CONTROL_ALPN, BULK_ALPN]
+    tls.set_alpn_protocols(protocols + list(additional_protocols))
+    tls.load_cert_chain(directory / "server.crt", directory / "server.key")
+    return tls
 
 
 class _Handler(socketserver.BaseRequestHandler):
@@ -47,11 +80,20 @@ class _Handler(socketserver.BaseRequestHandler):
 
     def handle(self):
         channel = self.request
-        session = self.server.session
         try:
+            deadline = time.monotonic() + channel.gettimeout()
             channel.do_handshake()
+            self.handle_protocol(channel, deadline)
+        except (OSError, ValueError):
+            # Losing a transport retains the origin and any unacknowledged data.
+            return
+
+    def handle_protocol(self, channel, deadline):
+        session = None
+        try:
             frame = recv_msg(channel)
-            if channel.selected_alpn_protocol() == CONTROL_ALPN:
+            session = self.server.acquire_session(channel, frame)
+            if channel.selected_alpn_protocol() in CONTROL_PROTOCOLS:
                 frame = self.standby(session, channel, frame)
             elif frame[0] == "Q":
                 # A status query never attaches this channel or extends the session TTL.
@@ -64,14 +106,15 @@ class _Handler(socketserver.BaseRequestHandler):
                 confirmed = session._send_attach_reply(channel, session._epoch)
                 notifications = session._notifications and confirmed
                 origin = session._origin
-                notified = notifications and bool(session._pending)
+                notified = notifications and (bool(session._pending) or session._down_fin)
                 if notified:
                     send_msg(channel, "N", session._epoch, 0, 0)
+                    session._notices_sent += 1
             while not session.stopping.is_set():
                 # SSL may already have decrypted bytes beyond the last frame.
                 if notifications and not channel.pending():
                     readers = [channel, session.wake_reader]
-                    if not notified:
+                    if not notified and not session._down_fin:
                         readers.append(origin)
                     ready, _, _ = select.select(readers, [], [], 0.25)
                     with session.lock:
@@ -85,6 +128,7 @@ class _Handler(socketserver.BaseRequestHandler):
                         if channel not in ready:
                             if origin in ready:
                                 send_msg(channel, "N", session._epoch, 0, 0)
+                                session._notices_sent += 1
                                 notified = True
                             continue
                 frame = recv_msg(channel)
@@ -96,29 +140,44 @@ class _Handler(socketserver.BaseRequestHandler):
                         return
                     # A data-bearing D has already told the client about this chunk.
                     notified = bool(session._pending)
-        except (OSError, ValueError):
-            # Losing a transport retains the origin and any unacknowledged data.
-            return
         finally:
-            with session.lock:
-                if session._control is channel:
-                    session._control = None
+            if session is not None:
+                try:
+                    with session.lock:
+                        if session._control is channel:
+                            session._control = None
+                finally:
+                    self.server.release_session(channel, session)
 
 
 class _Listener(socketserver.ThreadingTCPServer):
-    def __init__(self, tls, session):
+    request_handler = _Handler
+
+    def __init__(self, tls, session, *, max_channels=MAX_CHANNELS, listen_port=0):
+        if type(max_channels) is not int or max_channels <= 0:
+            raise ValueError("max_channels must be a positive integer")
         self.tls = tls
         self.session = session
+        self.max_channels = max_channels
         self.channels = set()
         self.channels_lock = threading.Lock()
-        super().__init__((session.bind_host, 0), _Handler)
+        # Fixed-port exits can restart while closed connections are in TIME_WAIT on POSIX.
+        if listen_port and os.name == "posix":
+            self.allow_reuse_address = True
+        super().__init__((session.bind_host, listen_port), self.request_handler)
+
+    def acquire_session(self, channel, frame):
+        return self.session
+
+    def release_session(self, channel, session):
+        pass
 
     def get_request(self):
         raw, address = super().get_request()
         with raw, self.channels_lock:
             if self.session.allowed_peers is not None and address[0] not in self.session.allowed_peers:
                 raise ConnectionAbortedError("session peer outside the benchmark")
-            if self.session.stopping.is_set() or len(self.channels) >= MAX_CHANNELS:
+            if self.session.stopping.is_set() or len(self.channels) >= self.max_channels:
                 raise ConnectionAbortedError("session listener at capacity or stopping")
             raw.settimeout(2)
             raw.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
@@ -145,7 +204,9 @@ class _Listener(socketserver.ThreadingTCPServer):
 
 
 class SessionExit:
-    def __init__(self, origin_port, tempdir, token, *, ttl=15, bind_host=HOST, allowed_peers=None):
+    def __init__(self, origin_port, tempdir, token, *, ttl=15, bind_host=HOST, allowed_peers=None,
+                 reply_coalesce_seconds=DEFAULT_REPLY_COALESCE_SECONDS, fit_tls_record=False,
+                 bulk_download=False, bulk_read_bytes=BULK_DOWN_DATA):
         if not isinstance(token, bytes) or len(token) != 32:
             raise ValueError("session token must be 32 bytes")
         if not isinstance(origin_port, int) or not 1 <= origin_port <= 65535:
@@ -160,6 +221,18 @@ class SessionExit:
         self.tempdir = Path(tempdir)
         self._token = token
         self.ttl = ttl
+        self.reply_coalesce_seconds = check_reply_coalesce(reply_coalesce_seconds)
+        self._fit_tls_record = fit_tls_record
+        self._stream_read_limit = RECORD_FIT_DATA if fit_tls_record else MAX_DATA
+        self._full_source_reads = 0
+        self._allow_bulk_download = bulk_download
+        self._bulk_read_bytes = check_bulk_read_bytes(bulk_read_bytes)
+        self._bulk_download = False
+        self._bulk_streak = 0
+        self._bulk_reads = 0
+        self._reply_wait_armed = True
+        self._small_writes = self._piggybacked = self._waits = self._wait_hits = self._notices_sent = 0
+        self._wait_elapsed = 0.0
         self.lock = threading.Lock()
         self.stopping = threading.Event()
         self._origin = None
@@ -183,24 +256,47 @@ class SessionExit:
         self._down = 0
         self._down_read = 0
         self._pending = b""
+        self._stream = False
+        self._up_fin = False
+        self._down_fin = False
         self._last_seen = 0.0
         self._terminal = None
+        self.wake_reader = None
+        self._wake_writer = None
 
-    def __enter__(self):
-        tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-        tls.minimum_version = ssl.TLSVersion.TLSv1_3
-        tls.set_alpn_protocols([CONTROL_ALPN, RESUME_ALPN])
-        tls.load_cert_chain(self.tempdir / "server.crt", self.tempdir / "server.key")
-        self._listener = _Listener(tls, self)
+    def start_state(self):
+        """Start per-session wakeup sockets without creating a listening port or thread."""
+        if self.wake_reader is not None or self.stopping.is_set():
+            raise RuntimeError("session state is already started or closed")
         # The owner thread alone writes to its TLS stream, including reverse path probes.
         self.wake_reader, self._wake_writer = socket.socketpair()
-        self.port = self._listener.server_address[1]
-        self._thread = threading.Thread(
-            target=self._listener.serve_forever,
-            kwargs={"poll_interval": 0.05},
-            name="session-exit",
-        )
-        self._thread.start()
+        return self
+
+    def close_state(self):
+        """Release per-session resources after all handlers using this state have stopped."""
+        self.stopping.set()
+        with self.lock:
+            self._finish("shutdown")
+        if self.wake_reader is not None:
+            self.wake_reader.close()
+            self._wake_writer.close()
+
+    def __enter__(self):
+        self._listener = _Listener(server_tls(self.tempdir, bulk_download=self._allow_bulk_download), self)
+        try:
+            self.start_state()
+            self.port = self._listener.server_address[1]
+            self._thread = threading.Thread(
+                target=self._listener.serve_forever,
+                kwargs={"poll_interval": 0.05},
+                name="session-exit",
+            )
+            self._thread.start()
+        except BaseException:
+            self._listener.server_close()
+            self._listener.session = None
+            self.close_state()
+            raise
         return self
 
     def __exit__(self, *exc):
@@ -209,10 +305,9 @@ class SessionExit:
         self._listener.shutdown()
         self._thread.join()
         self._listener.server_close()
-        self.wake_reader.close()
-        self._wake_writer.close()
-        with self.lock:
-            self._finish("shutdown")
+        # The listener and request threads have stopped using the session.
+        self._listener.session = None
+        self.close_state()
 
     def _finish(self, reason):
         if self._terminal is None:
@@ -232,15 +327,23 @@ class SessionExit:
     def _ack_down(self, ack):
         if not self._down <= ack <= self._down + len(self._pending):
             raise FrameError("invalid downstream acknowledgement")
+        if self._bulk_download:
+            # Grow only while the application promptly accepts whole large blocks.
+            full = len(self._pending) >= self._stream_read_limit and ack == self._down + len(self._pending)
+            prompt = time.monotonic() - self._last_seen <= 0.100
+            self._bulk_streak = min(2, self._bulk_streak + 1) if full and prompt else 0
         self._pending = self._pending[ack - self._down:]
         self._down = ack
 
     def open_control(self, channel, frame):
         op, epoch, pos, ack, token = frame
         self.expire()
+        protocol = channel.selected_alpn_protocol()
         if (op != "H" or not hmac.compare_digest(token, self._token)
                 or self._owner is None or self._terminal is not None or self.stopping.is_set()
-                or (epoch, pos, ack) != (self._epoch, 0, 0) or self._control is not None):
+                or (epoch, pos, ack) != (self._epoch, 0, 0) or self._control is not None
+                or self._stream != (protocol in (STREAM_CONTROL_ALPN, BULK_CONTROL_ALPN))
+                or self._bulk_download != (protocol == BULK_CONTROL_ALPN)):
             raise FrameError("standby authentication refused")
         self._control = channel
         self._control_epoch = epoch
@@ -286,11 +389,18 @@ class SessionExit:
         if (op not in ("O", "R", "T") or not hmac.compare_digest(payload[:32], self._token)
                 or self._terminal is not None or self.stopping.is_set()):
             raise FrameError("attachment refused")
+        protocol = channel.selected_alpn_protocol()
+        stream = protocol in STREAM_PROTOCOLS
+        bulk = protocol in (BULK_ALPN, BULK_CONTROL_ALPN)
+        if bulk and not self._allow_bulk_download:
+            raise FrameError("extended downstream window unavailable")
+        if op != "O" and (stream != self._stream or bulk != self._bulk_download):
+            raise FrameError("resume changed stream capabilities")
         retryable = None
         if op == "T":
-            protocol = channel.selected_alpn_protocol()
-            if (protocol not in (RESUME_ALPN, CONTROL_ALPN) or payload[-1] not in (1, 2)
-                    or (protocol == CONTROL_ALPN and
+            if (protocol not in (RESUME_ALPN, CONTROL_ALPN, *STREAM_PROTOCOLS)
+                    or payload[-1] not in (1, 2)
+                    or (protocol in CONTROL_PROTOCOLS and
                         (channel is not self._control or self._control_epoch != self._epoch
                          or epoch != self._epoch + 1 or payload[-1] != 1))):
                 raise FrameError("unsupported resume attempt")
@@ -317,14 +427,19 @@ class SessionExit:
             try:
                 self._origin = socket.create_connection((HOST, self.origin_port), timeout=1)
                 self._origin.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+                if stream:
+                    self._origin.setblocking(False)
             except OSError:
                 self._finish("origin_error")
                 raise
+            self._stream = stream
+            self._bulk_download = bulk
         else:
             if (self._origin is None or epoch != self._epoch + 1
                     or not self._up - MAX_DATA <= pos <= self._up):
                 raise FrameError("invalid resume position or epoch")
             self._ack_down(ack)
+            self._bulk_streak = 0
         self._owner = channel
         if self._control is channel:
             self._standby_promotions += 1
@@ -349,25 +464,36 @@ class SessionExit:
         if (self._terminal is not None or self.stopping.is_set()
                 or channel is not self._owner or epoch != self._epoch):
             raise FrameError("stale or closed attachment")
-        if op not in ("C", "D") or not pos <= self._up <= pos + len(data):
+        if op not in ("C", "D", "F") or not pos <= self._up <= pos + len(data):
             raise FrameError("invalid operation or upstream window")
+        fresh = data[self._up - pos:]
+        if (op == "F" and (not self._stream or data)) or (self._up_fin and fresh):
+            raise FrameError("write past upstream end or unsupported FIN")
         self._ack_down(ack)
         self._retryable_resume = None
         self._last_seen = time.monotonic()
         if op == "C":
-            self._finish("client_close")
+            self._finish("stream_eof" if self._up_fin and self._down_fin else "client_close")
         else:
             try:
                 # A lost reply can cause a replay of bytes already on the origin socket.
-                fresh = data[self._up - pos:]
                 if fresh:
-                    self._origin.sendall(fresh)
-                    self._up += len(fresh)
-                if not self._pending and select.select([self._origin], [], [], 0)[0]:
-                    self._pending = self._origin.recv(MAX_DATA)
-                    self._down_read += len(self._pending)
-                    if not self._pending:
-                        self._finish("origin_eof")
+                    if self._stream:
+                        try:
+                            written = self._origin.send(fresh)
+                        except BlockingIOError:
+                            written = 0
+                        self._up += written
+                    else:
+                        self._origin.sendall(fresh)
+                        self._up += len(fresh)
+                if op == "F" and not self._up_fin:
+                    self._origin.shutdown(socket.SHUT_WR)
+                    self._up_fin = True
+                if not self._pending and not self._down_fin:
+                    self._read_origin(op == "D" and self._stream and self._notifications
+                                      and 0 < len(data) <= SHORT_WRITE_BYTES and bool(fresh)
+                                      and self._up == pos + len(data))
             except OSError:
                 # sendall can fail after a partial write. Never retry on a new origin.
                 self._finish("origin_error")
@@ -375,8 +501,51 @@ class SessionExit:
         if self._terminal is not None:
             send_msg(channel, "C", epoch, self._down, self._up)
             return False
-        send_msg(channel, "D", epoch, self._down, self._up, self._pending)
+        if len(self._pending) > MAX_DATA:
+            send_msg(channel, "D", epoch, self._down, self._up, self._pending, bulk_download=self._bulk_download)
+        else:
+            send_msg(channel, "E" if self._down_fin else "D", epoch, self._down, self._up, self._pending)
         return True
+
+    def _read_origin(self, short_write):
+        # Try the normal immediate read first. A local responder may still be
+        # waking up after its request was written; one bounded wait lets its
+        # bytes ride the outgoing acknowledgement with the existing offsets.
+        ready = select.select([self._origin], [], [], 0)[0]
+        waited = False
+        if short_write:
+            self._small_writes += 1
+            if not ready and self._reply_wait_armed and self.reply_coalesce_seconds:
+                waited = True
+                self._waits += 1
+                start = time.monotonic()
+                ready = select.select([self._origin], [], [], self.reply_coalesce_seconds)[0]
+                self._wait_elapsed += time.monotonic() - start
+                # A write-only stream pays at most once until a reply arrives.
+                self._reply_wait_armed = False
+        if not ready:
+            return
+        limit = self._stream_read_limit if self._stream else MAX_DATA
+        if self._bulk_streak == 2:
+            limit = self._bulk_read_bytes
+        try:
+            chunk = self._origin.recv(limit)
+        except BlockingIOError:
+            return  # A nonblocking read may become unavailable after select.
+        self._pending = chunk
+        self._down_read += len(chunk)
+        if len(chunk) > MAX_DATA:
+            self._bulk_reads += 1
+        if self._stream and len(chunk) == limit:
+            self._full_source_reads += 1
+        if chunk:
+            self._reply_wait_armed = True
+            self._piggybacked += int(short_write)
+            self._wait_hits += int(waited)
+        elif self._stream:
+            self._down_fin = True
+        else:
+            self._finish("origin_eof")
 
     def snapshot(self):
         with self.lock:
@@ -392,5 +561,18 @@ class SessionExit:
                 "up_bytes": self._up,
                 "down_acked": self._down,
                 "down_bytes": self._down_read,
+                "stream_mode": self._stream,
+                "bulk_download": self._bulk_download,
+                "bulk_read_bytes": self._bulk_read_bytes,
+                "bulk_download_reads": self._bulk_reads,
+                "fit_tls_record": self._fit_tls_record,
+                "full_source_reads": self._full_source_reads,
+                "reply_coalesce": {"seconds": self.reply_coalesce_seconds, "short_writes": self._small_writes,
+                                   "piggybacked": self._piggybacked, "waits": self._waits,
+                                   "wait_hits": self._wait_hits, "wait_elapsed_seconds": self._wait_elapsed,
+                                   "notices_sent": self._notices_sent},
+                "up_fin": self._up_fin,
+                "down_fin": self._down_fin,
+                "down_pending_bytes": len(self._pending),
                 "terminal_reason": self._terminal,
             }

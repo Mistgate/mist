@@ -1,0 +1,81 @@
+name: Validate Mist alpha
+
+# A push includes both branch updates and release tags.
+on: [pull_request, push]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out the revision
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+
+      - name: Use the minimum supported Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11'
+
+      - name: Run unit tests
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Build and compare the distribution
+        run: |
+          ci="$RUNNER_TEMP/mist-alpha-ci"
+          mkdir -p "$ci/artifacts" "$ci/kit"
+          python3 build_alpha.py --output "$ci/first"
+          python3 build_alpha.py --output "$ci/second"
+          cmp "$ci/first/mist-alpha.zip" "$ci/second/mist-alpha.zip"
+          if git ls-files --error-unmatch -- mist-alpha.zip > /dev/null 2>&1; then
+            cmp mist-alpha.zip "$ci/first/mist-alpha.zip"
+          fi
+          cp "$ci/first/mist-alpha.zip" "$ci/artifacts/"
+          python3 -m zipfile -e "$ci/artifacts/mist-alpha.zip" "$ci/kit"
+
+      - name: Fetch and verify Hysteria 2.12.3
+        run: |
+          cd "$RUNNER_TEMP/mist-alpha-ci"
+          curl --fail --silent --show-error --location --retry 3 --proto '=https' --proto-redir '=https' \
+            --output hysteria-linux-amd64 \
+            https://github.com/HyNetworks/hysteria/releases/download/app/v2.12.3/hysteria-linux-amd64
+          echo '8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e  hysteria-linux-amd64' | sha256sum --check --strict
+          chmod 700 hysteria-linux-amd64
+
+      - name: Check failover through both packaged entries
+        run: |
+          cd "$RUNNER_TEMP/mist-alpha-ci"
+          python3 kit/run_alpha_check.py --bundle-dir kit --managed-carriers --loopback-relay-b \
+            --hysteria ./hysteria-linux-amd64 --output artifacts/failover.json
+
+      - name: Check live profile revocation
+        run: |
+          cd "$RUNNER_TEMP/mist-alpha-ci"
+          python3 kit/run_access_check.py --bundle-dir kit --hysteria ./hysteria-linux-amd64 \
+            --output artifacts/revocation.json
+
+      - name: Check packaged failure handling
+        run: |
+          cd "$RUNNER_TEMP/mist-alpha-ci"
+          python3 kit/run_alpha_failure_check.py --bundle-dir kit --hysteria ./hysteria-linux-amd64 \
+            --output artifacts/failures.json
+
+      - name: Check both trust layers and profile renewal
+        run: |
+          cd "$RUNNER_TEMP/mist-alpha-ci"
+          python3 kit/run_identity_check.py --bundle-dir kit --hysteria ./hysteria-linux-amd64 \
+            --output artifacts/identity.json
+
+      - name: Save verified distribution and reports
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: mist-alpha-ubuntu-24.04
+          path: ${{ runner.temp }}/mist-alpha-ci/artifacts/
+          if-no-files-found: error

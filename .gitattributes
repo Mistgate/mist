@@ -1,0 +1,9 @@
+# Preserve the bytes included in the verified Python archives.
+ALPHA.md text eol=lf
+mist_*.py text eol=lf
+run_alpha_check.py text eol=lf
+lab/certs.py text eol=lf
+lab/session_client.py text eol=lf
+lab/session_exit.py text eol=lf
+lab/session_wire.py text eol=lf
+lab/shared_exit.py text eol=lf

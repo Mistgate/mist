@@ -1,0 +1,150 @@
+{
+  "passed": true,
+  "finished_utc": "2026-11-25T13:27:36.839254+00:00",
+  "platform": "Windows",
+  "python": "3.14.3",
+  "topology": "loopback",
+  "curl_version": "curl 8.18.0 (Windows) libcurl/8.18.0 Schannel zlib/1.3.1 WinIDN WinLDAP",
+  "hysteria_sha256": "31c0fb6a92beac7fc43bef6e8a31ce681eac29d78feef7a5884f2c797bfdba24",
+  "entry_points": "pyz",
+  "entry_point_sha256": {
+    "mist-init.pyz": "25a670317a99aa63bde13d9a0d53f6d2bad8ad7decee02ac61bb698c0dce4e48",
+    "mist-exit.pyz": "6b8fa2351caf0a41092c7b4d56aa172fddd4700bb11d94dc63cfdd27b397aeed",
+    "mist-client.pyz": "ae1aa8e2c9d2d38be62cf54d30bf9a03e5fdd81987e0b0a395e6c13ee4aadb1f"
+  },
+  "cases": {
+    "both_client_carriers_lost": {
+      "curl": {
+        "curl_exit": 18,
+        "http_status": 200,
+        "curl_connections": 1,
+        "received_bytes": 262144,
+        "received_sha256": "d1b2588061ad48a3579aa2de69323ce3f544751c4cd0af2b207c630b68098664"
+      },
+      "time_to_curl_exit_ms": 622.4,
+      "client_terminal": {
+        "phase": "session",
+        "reason": "TimeoutError"
+      },
+      "verified_bytes_before_fault": 262144,
+      "advertised_bytes": 2097152,
+      "curl_ended_before_origin_released_tail": true,
+      "origin_accepts": 1,
+      "origin_gets": [
+        {
+          "path": "/owner.bin",
+          "connection": 1
+        }
+      ]
+    },
+    "exit_killed": {
+      "curl": {
+        "curl_exit": 18,
+        "http_status": 200,
+        "curl_connections": 1,
+        "received_bytes": 262144,
+        "received_sha256": "d1b2588061ad48a3579aa2de69323ce3f544751c4cd0af2b207c630b68098664"
+      },
+      "time_to_curl_exit_ms": 24.9,
+      "client_terminal": {
+        "phase": "session",
+        "reason": "ConnectionAbortedError"
+      },
+      "verified_bytes_before_fault": 262144,
+      "advertised_bytes": 2097152,
+      "curl_ended_before_origin_released_tail": true,
+      "origin_accepts": 1,
+      "origin_gets": [
+        {
+          "path": "/owner.bin",
+          "connection": 1
+        }
+      ]
+    },
+    "expired_exit_certificate": {
+      "tls_handshake": {
+        "verify_code": 10,
+        "reason": "certificate has expired",
+        "not_after_utc": "2002-01-01"
+      },
+      "curl": {
+        "curl_exit": 56,
+        "http_status": 0,
+        "curl_connections": 1,
+        "received_bytes": 0,
+        "received_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "client_terminal": {
+        "phase": "grant",
+        "reason": "SSLCertVerificationError",
+        "verify_code": 10,
+        "certificate": "expired"
+      },
+      "origin_accepts": 0,
+      "origin_gets": []
+    },
+    "managed_client_startup": {
+      "untrusted_carrier_b": {
+        "exit_code": 1,
+        "ready": false
+      },
+      "client-only-b": {
+        "path": "/owner.bin",
+        "curl_exit": 0,
+        "http_status": 200,
+        "curl_connections": 1,
+        "bytes": 2097152,
+        "expected_sha256": "58ea8ed1871d9b156ae8fe9c319d4036f67035df66c77969dc5e374cedf37f26",
+        "received_sha256": "58ea8ed1871d9b156ae8fe9c319d4036f67035df66c77969dc5e374cedf37f26",
+        "startup": "DEGRADED client active=B unavailable=A reason=carrier_connect_timeout",
+        "shutdown": {
+          "method": "CTRL_BREAK_EVENT",
+          "returncode": 0
+        },
+        "carrier_children_after_shutdown": 0
+      },
+      "client-only-a": {
+        "path": "/fresh-a",
+        "curl_exit": 0,
+        "http_status": 200,
+        "curl_connections": 1,
+        "bytes": 39,
+        "expected_sha256": "5eb4a933c77cfb2822d0aa024fdc419d5a6ca9779be07a90342e090f5a3ea424",
+        "received_sha256": "5eb4a933c77cfb2822d0aa024fdc419d5a6ca9779be07a90342e090f5a3ea424",
+        "startup": "DEGRADED client active=A unavailable=B reason=carrier_connect_timeout",
+        "shutdown": {
+          "method": "CTRL_BREAK_EVENT",
+          "returncode": 0
+        },
+        "carrier_children_after_shutdown": 0
+      },
+      "both_carriers_unavailable": {
+        "exit_code": 1,
+        "ready": false
+      },
+      "origin_accepts": 2,
+      "origin_gets": [
+        {
+          "path": "/owner.bin",
+          "connection": 1
+        },
+        {
+          "path": "/fresh-a",
+          "connection": 2
+        }
+      ]
+    },
+    "incompatible_profile_version": {
+      "client": {
+        "exit_code": 1,
+        "phase": "startup",
+        "reason": "unsupported Mist profile version"
+      },
+      "exit": {
+        "exit_code": 1,
+        "phase": "startup",
+        "reason": "unsupported Mist profile version"
+      }
+    }
+  }
+}

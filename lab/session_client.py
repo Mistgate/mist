@@ -2,7 +2,9 @@
 
 import math
 from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+from copy import copy
 from pathlib import Path
 import secrets
 import select
@@ -11,14 +13,21 @@ import ssl
 import threading
 import time
 
-from lab.session_wire import CONTROL_ALPN, FrameError, MAX_DATA, RESUME_ALPN, recv_msg, send_msg
+from lab.session_wire import (
+    BULK_ALPN, BULK_CONTROL_ALPN, STREAM_PROTOCOLS,
+    CONTROL_ALPN, FrameError, MAX_DATA, RECORD_FIT_DATA, RESUME_ALPN, STREAM_ALPN, STREAM_CONTROL_ALPN,
+    recv_msg, send_msg,
+)
 
 
 _HEARTBEAT = 1.0  # Seconds of inactivity before checking the path.
+DEFAULT_STREAM_PROBE_INTERVAL = 0.1
+_STREAM_ACTIVE_WINDOW = 1.0
 MIN_SUSPECT = 0.025
 DEFAULT_CONFIRM_FLOOR = 0.480
 _PROBE_BUDGET = 0.10
 _WARM_SAMPLES = 4
+_FLOW_POLL = 0.05
 
 
 class _EarlyFailover(TimeoutError):
@@ -56,7 +65,7 @@ def _timed(details, name):
 def _tls_context(directory, alpn):
     context = ssl.create_default_context(cafile=str(Path(directory) / "server.crt"))
     context.minimum_version = ssl.TLSVersion.TLSv1_3
-    context.set_alpn_protocols([alpn])
+    context.set_alpn_protocols(alpn)
     return context
 
 
@@ -123,10 +132,13 @@ class SessionClient:
     """Keep one local application socket while trying entry A, then entry B."""
 
     def __init__(self, ports, tempdir, token, *, path_timeout=0.6, adaptive=True,
-                 confirm_floor=DEFAULT_CONFIRM_FLOOR, standby="warm"):
+                 confirm_floor=DEFAULT_CONFIRM_FLOOR, standby="warm",
+                 stream_probe_interval=DEFAULT_STREAM_PROBE_INTERVAL, fit_tls_record=False,
+                 bulk_download=False):
         self._ports = tuple(ports)
-        if len(self._ports) != 2 or any(not 0 < p < 65536 for p in self._ports):
-            raise ValueError("expected two loopback TCP entry ports")
+        if len(self._ports) not in (1, 2) or any(not 0 < p < 65536 for p in self._ports):
+            raise ValueError("expected one or two loopback TCP entry ports")
+        adaptive = adaptive and len(self._ports) == 2
         if len(token) != 32 or not isinstance(token, bytes):
             raise ValueError("expected a 32-byte session token")
         if not math.isfinite(path_timeout) or path_timeout <= 0:
@@ -135,8 +147,13 @@ class SessionClient:
             raise ValueError("confirm_floor must be positive and finite")
         if standby not in ("cold", "warm"):
             raise ValueError("standby must be cold or warm")
-        self._tls = _tls_context(tempdir, RESUME_ALPN)
-        self._control_tls = _tls_context(tempdir, CONTROL_ALPN) if adaptive and standby == "warm" else None
+        if not math.isfinite(stream_probe_interval) or not 0 < stream_probe_interval <= _HEARTBEAT:
+            raise ValueError("stream_probe_interval must be positive and at most one second")
+        owner_protocols = [STREAM_ALPN, RESUME_ALPN]
+        if bulk_download:
+            owner_protocols.insert(0, BULK_ALPN)
+        self._tls = _tls_context(tempdir, owner_protocols)
+        self._control_tls = _tls_context(tempdir, [STREAM_CONTROL_ALPN, CONTROL_ALPN]) if adaptive and standby == "warm" else None
         self._standby = standby
         self._control = None
         self._prep_worker = None
@@ -162,6 +179,8 @@ class SessionClient:
         self._marker = 0
         self._reverse_seen = 0
         self._stop = threading.Event()
+        self._start = time.monotonic()
+        self._on_path_event = None
         self._lock = threading.Lock()
         self._events = deque(maxlen=64)
         self._error = None
@@ -169,6 +188,21 @@ class SessionClient:
         self._up = 0
         self._down = 0
         self._pending = b""
+        self._stream = False
+        self._bulk_download = False
+        self._control_protocol = CONTROL_ALPN
+        self._delivery = b""
+        self._app_eof = False
+        self._remote_eof = False
+        self._fin_confirmed = False
+        self._delivery_peak = 0
+        self._stream_probe_interval = stream_probe_interval
+        self._fit_tls_record = fit_tls_record
+        self._stream_read_limit = RECORD_FIT_DATA if fit_tls_record else MAX_DATA
+        self._full_source_reads = 0
+        self._downstream_seen_end = 0
+        self._downstream_progress_at = -math.inf
+        self._stream_timer_polls = 0
 
     def __enter__(self):
         self._listener = socket.create_server(("127.0.0.1", 0), backlog=1)
@@ -190,6 +224,20 @@ class SessionClient:
                 "epoch": self._epoch,
                 "upstream_acked": self._up,
                 "downstream_delivered": self._down,
+                "stream_mode": self._stream,
+                "bulk_download": self._bulk_download,
+                "fit_tls_record": self._fit_tls_record,
+                "full_source_reads": self._full_source_reads,
+                "stream_probe_interval_seconds": self._stream_probe_interval,
+                "stream_active_window_seconds": _STREAM_ACTIVE_WINDOW,
+                "downstream_progress_age_ms": (round(1000 * (time.monotonic() - self._downstream_progress_at), 3)
+                                               if self._downstream_seen_end else None),
+                "stream_timer_polls": self._stream_timer_polls,
+                "upstream_pending": len(self._pending),
+                "downstream_buffered": len(self._delivery),
+                "downstream_buffer_peak": self._delivery_peak,
+                "up_fin": self._app_eof,
+                "down_fin": self._remote_eof,
                 "error": self._error,
                 "adaptive": self._adaptive,
                 "suspect_floor_seconds": MIN_SUSPECT,
@@ -214,6 +262,8 @@ class SessionClient:
                 "elapsed_ms": round((time.monotonic() - self._start) * 1000, 3),
                 **details,
             })
+        if self._on_path_event is not None and name in ("attached", "path_failed"):
+            self._on_path_event(name, epoch)
 
     def _serve(self):
         try:
@@ -223,16 +273,27 @@ class SessionClient:
                 except TimeoutError:
                     continue
                 with app:
-                    # Limit delivery time to the local app as well as to the exit.
-                    app.settimeout(self._timeout)
-                    app.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-                    self._run(app)
+                    self.run_socket(app)
                 return
         except (OSError, ValueError) as exc:
             with self._lock:
                 self._error = f"{type(exc).__name__}: {exc}"
+
+    def run_socket(self, app, *, stop_event=None, on_path_event=None):
+        """Run this single-use session on a caller-owned, accepted TCP socket."""
+        if stop_event is not None:
+            self._stop = stop_event
+        self._on_path_event = on_path_event
+        try:
+            app.settimeout(self._timeout)
+            app.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            self._run(app)
         finally:
             self._close_control()
+            # The original exception can acquire new frames as it propagates
+            # to the caller. Keep a detached copy for snapshot diagnostics.
+            if self._prep_error is not None:
+                self._prep_error = copy(self._prep_error)
 
     def _close_control(self):
         self._prep_stop.set()
@@ -266,7 +327,8 @@ class SessionClient:
                 raw.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
                 raw.settimeout(_remaining(deadline))
                 probe = self._control_tls.wrap_socket(raw, server_hostname="localhost")
-            if probe.selected_alpn_protocol() != CONTROL_ALPN:
+            expected = self._control_protocol
+            if probe.selected_alpn_protocol() != expected:
                 with self._lock:
                     self._control_counts["unsupported"] += 1
                     self._prep_after = math.inf
@@ -343,8 +405,13 @@ class SessionClient:
             op = "o"
             try:
                 body = self._token
+                protocol = channel.selected_alpn_protocol()
+                stream = protocol in STREAM_PROTOCOLS
+                bulk = protocol in (BULK_ALPN, BULK_CONTROL_ALPN)
+                if resume and (stream != self._stream or bulk != self._bulk_download):
+                    raise FrameError("session stream capability changed on resume")
                 if resume:
-                    op = "T" if prepared or channel.selected_alpn_protocol() == RESUME_ALPN else "r"
+                    op = "T" if prepared or protocol in (STREAM_ALPN, RESUME_ALPN, BULK_ALPN) else "r"
                     if attempt == 2 and op != "T":
                         raise FrameError("resume capability lost on retry")
                     if op == "T":
@@ -369,8 +436,19 @@ class SessionClient:
                 # the pending bytes intact for the next authenticated carrier.
                 self._pending = self._pending[ack - up:]
                 with self._lock:
+                    self._stream = stream
+                    self._bulk_download = bulk
                     self._epoch = epoch
                     self._up = ack
+                if not resume:
+                    # Fix both channel profiles before the standby worker starts.
+                    # A session opened through a legacy entry keeps that contract on B.
+                    self._tls.set_alpn_protocols([protocol or RESUME_ALPN])
+                    if self._control_tls is not None:
+                        self._control_protocol = STREAM_CONTROL_ALPN if stream else CONTROL_ALPN
+                        if bulk:
+                            self._control_protocol = BULK_CONTROL_ALPN
+                        self._control_tls.set_alpn_protocols([self._control_protocol])
                 self._event("attached", epoch, upstream_acked=ack)
                 return channel
             except BaseException as exc:
@@ -382,71 +460,197 @@ class SessionClient:
                 attempt = 2
 
     def _run(self, app):
-        for epoch, port in enumerate(self._ports, 1):
-            if epoch == 2:
-                self._prep_stop.set()
+        if self._run_path(app, self._ports[0], 1) or len(self._ports) == 1 or self._stop.is_set():
+            return
+        # A failed TLS write can leave a per-thread socket error that interferes
+        # with reads on an otherwise healthy B (observed on Alpine/OpenSSL).
+        # Transfer ownership once, keeping the same offsets and prepared socket.
+        with ThreadPoolExecutor(max_workers=1, thread_name_prefix="mist-recovery") as worker:
+            worker.submit(self._run_path, app, self._ports[1], 2).result()
+
+    def _run_path(self, app, port, epoch):
+        """Return False when the application still needs a replacement path."""
+        if self._stop.is_set():
+            return True
+        if epoch == 2:
+            self._prep_stop.set()
+            with self._lock:
+                self._failover_attempts += 1
+        self._event("attempt", epoch)
+        try:
+            channel = self._attach(port, epoch)
+        except OSError as exc:
+            if _fatal_tls(exc):
+                raise
+            self._event("path_failed", epoch, reason=type(exc).__name__)
+            if epoch == len(self._ports):
+                raise
+            return False
+        with channel:
+            if self._stream:
+                return self._run_stream(app, channel, epoch)
+            ack_due = False
+            while not self._stop.is_set():
+                self._maybe_prepare()
+                if not self._pending:
+                    # Wake on app input or an exit notification. TLS may
+                    # already have decrypted a frame beyond the last one.
+                    wait = 0 if ack_due or channel.pending() else _HEARTBEAT
+                    readable, _, _ = select.select([app, channel], [], [], wait)
+                    if self._stop.is_set():
+                        return True
+                    if app in readable:
+                        self._pending = app.recv(MAX_DATA)
+                        if not self._pending:
+                            send_msg(channel, "C", epoch, self._up, self._down)
+                            self._event("app_closed", epoch)
+                            return True
+                try:
+                    started = time.monotonic()
+                    send_msg(channel, "D", epoch, self._up, self._down, self._pending)
+                    kind, seen_epoch, pos, ack, data = self._receive_reply(channel, epoch)
+                except OSError as exc:
+                    if _fatal_tls(exc):
+                        raise
+                    self._event("path_failed", epoch, reason=type(exc).__name__)
+                    if epoch == len(self._ports):
+                        raise
+                    return False
+                if kind not in ("D", "C") or seen_epoch != epoch or pos != self._down:
+                    raise FrameError("wrong response kind, epoch or downstream position")
+                if ack != self._up + len(self._pending):
+                    raise FrameError("exit acknowledged a different upstream position")
+                if self._adaptive and epoch == 1 and self._pending:
+                    self._sample(time.monotonic() - started)
+                # A failed local send is terminal: the local TCP socket might
+                # already have accepted part of the chunk.
+                if data:
+                    app.sendall(data)
                 with self._lock:
-                    self._failover_attempts += 1
-            self._event("attempt", epoch)
+                    self._up = ack
+                    self._down += len(data)
+                # Promptly release the exit's downstream buffer and let the
+                # next chunk through, even if our application has no input.
+                ack_due = bool(data)
+                self._pending = b""
+                if kind == "C":
+                    self._event("exit_closed", epoch)
+                    return True
+            return True
+
+    def _stream_poll_delay(self, now):
+        # Only new downstream bytes activate this shorter check interval. A
+        # retained block replayed to a slow reader must not keep it active.
+        if now - self._downstream_progress_at < _STREAM_ACTIVE_WINDOW:
+            return self._stream_probe_interval
+        return _HEARTBEAT
+
+    def _run_stream(self, app, channel, epoch):
+        """Keep one bounded block per direction while local sockets apply backpressure."""
+        app.setblocking(False)
+        next_request = time.monotonic()
+        while not self._stop.is_set():
+            self._maybe_prepare()
+            readers = [channel]
+            if not self._app_eof and not self._pending:
+                readers.append(app)
+            writable = [app] if self._delivery else []
+            wait = min(_FLOW_POLL, max(0, next_request - time.monotonic()))
+            ready, writable, _ = select.select(readers, writable, [], wait)
+            changed = False
+            if app in ready:
+                try:
+                    self._pending = app.recv(self._stream_read_limit)
+                except BlockingIOError:
+                    pass
+                else:
+                    if len(self._pending) == self._stream_read_limit:
+                        self._full_source_reads += 1
+                    changed = True
+                    if not self._pending:
+                        self._app_eof = True
+                        self._event("app_write_closed", epoch, upstream=self._up)
+            if app in writable:
+                try:
+                    sent = app.send(self._delivery)
+                except BlockingIOError:
+                    pass
+                else:
+                    if not sent:
+                        raise ConnectionError("application closed during delivery")
+                    with self._lock:
+                        self._delivery = self._delivery[sent:]
+                        self._down += sent
+                    changed = True
+            if self._stop.is_set():
+                break
+            activity = changed or channel in ready or channel.pending()
+            if not activity and time.monotonic() < next_request:
+                continue
+            operation = "D"
+            if self._app_eof and not self._pending:
+                operation = "F"
+                if self._remote_eof and self._fin_confirmed:
+                    operation = "C"
+            previous_up = self._up
+            sent_bytes = len(self._pending)
             try:
-                channel = self._attach(port, epoch)
+                started = time.monotonic()
+                if not activity and operation != "C" and not self._pending:
+                    with self._lock:
+                        self._stream_timer_polls += 1
+                send_msg(channel, operation, epoch, self._up, self._down, self._pending)
+                kind, seen_epoch, pos, ack, data = self._receive_reply(channel, epoch)
             except OSError as exc:
                 if _fatal_tls(exc):
                     raise
                 self._event("path_failed", epoch, reason=type(exc).__name__)
-                if epoch == 2:
+                if epoch == len(self._ports):
                     raise
-                continue
-            with channel:
-                ack_due = False
-                while not self._stop.is_set():
-                    self._maybe_prepare()
-                    if not self._pending:
-                        # Wake on app input or an exit notification. TLS may
-                        # already have decrypted a frame beyond the last one.
-                        wait = 0 if ack_due or channel.pending() else _HEARTBEAT
-                        readable, _, _ = select.select([app, channel], [], [], wait)
-                        if self._stop.is_set():
-                            return
-                        if app in readable:
-                            self._pending = app.recv(MAX_DATA)
-                            if not self._pending:
-                                send_msg(channel, "C", epoch, self._up, self._down)
-                                self._event("app_closed", epoch)
-                                return
-                    try:
-                        started = time.monotonic()
-                        send_msg(channel, "D", epoch, self._up, self._down, self._pending)
-                        kind, seen_epoch, pos, ack, data = self._receive_reply(channel, epoch)
-                    except OSError as exc:
-                        if _fatal_tls(exc):
-                            raise
-                        self._event("path_failed", epoch, reason=type(exc).__name__)
-                        if epoch == 2:
-                            raise
-                        break
-                    if kind not in ("D", "C") or seen_epoch != epoch or pos != self._down:
-                        raise FrameError("wrong response kind, epoch or downstream position")
-                    if ack != self._up + len(self._pending):
-                        raise FrameError("exit acknowledged a different upstream position")
-                    if self._adaptive and epoch == 1 and self._pending:
-                        self._sample(time.monotonic() - started)
-                    # A failed local send is terminal: the local TCP socket might
-                    # already have accepted part of the chunk.
-                    if data:
-                        app.sendall(data)
-                    with self._lock:
-                        self._up = ack
-                        self._down += len(data)
-                    # Promptly release the exit's downstream buffer and let the
-                    # next chunk through, even if our application has no input.
-                    ack_due = bool(data)
-                    self._pending = b""
-                    if kind == "C":
-                        self._event("exit_closed", epoch)
-                        return
-                if self._stop.is_set():
-                    return
+                return False
+            if kind not in ("D", "E", "C") or seen_epoch != epoch or pos != self._down:
+                raise FrameError("wrong stream response kind, epoch or downstream position")
+            if not self._up <= ack <= self._up + sent_bytes:
+                raise FrameError("exit acknowledged bytes outside the pending stream block")
+            if self._remote_eof and kind == "D":
+                raise FrameError("data response after downstream FIN")
+            if self._delivery and (kind != "D" or data != self._delivery):
+                raise FrameError("exit changed the retained downstream block")
+            if operation == "C" and kind != "C":
+                raise FrameError("exit did not acknowledge stream close")
+            with self._lock:
+                self._pending = self._pending[ack - self._up:]
+                self._up = ack
+                self._delivery = data
+                self._delivery_peak = max(self._delivery_peak, len(data))
+                if data and pos + len(data) > self._downstream_seen_end:
+                    self._downstream_seen_end = pos + len(data)
+                    self._downstream_progress_at = time.monotonic()
+            if self._adaptive and epoch == 1 and ack > previous_up:
+                self._sample(time.monotonic() - started)
+            if operation == "F":
+                self._fin_confirmed = True
+            if kind == "E" and not self._remote_eof:
+                self._remote_eof = True
+                app.shutdown(socket.SHUT_WR)
+                self._event("origin_write_closed", epoch, downstream=self._down)
+            if kind == "C":
+                self._event("exit_closed", epoch)
+                return True
+            delay = self._stream_poll_delay(time.monotonic())
+            if self._pending:
+                delay = _FLOW_POLL
+            if (self._pending and ack > previous_up) or (self._remote_eof and self._fin_confirmed):
+                delay = 0
+            next_request = time.monotonic() + delay
+        # Context shutdown is an explicit abort, including an application that
+        # stopped reading forever. The peer can release its origin immediately.
+        try:
+            send_msg(channel, "C", epoch, self._up, self._down)
+            self._receive_reply(channel, epoch)
+        except (OSError, ValueError):
+            pass
+        return True
 
     def _receive_reply(self, channel, epoch):
         deadline = time.monotonic() + self._timeout
@@ -458,7 +662,7 @@ class SessionClient:
             notice_seen = False
             while True:
                 channel.settimeout(_remaining(deadline))
-                frame = recv_msg(channel)
+                frame = recv_msg(channel, bulk_download=True) if self._bulk_download else recv_msg(channel)
                 if frame[0] == "N":
                     if notice_seen or frame != ("N", epoch, 0, 0, b""):
                         raise FrameError("invalid origin-readiness notification")

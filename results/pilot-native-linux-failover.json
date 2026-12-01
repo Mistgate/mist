@@ -1,0 +1,111 @@
+{
+  "passed": true,
+  "finished_utc": "2026-11-25T13:27:44.532893+00:00",
+  "topology": "single-host loopback: entry A direct, B via a second loopback IPv4 and UDP relay, one fixed HTTP origin",
+  "platform": "Linux",
+  "python": "3.14.10",
+  "entry_points": "pyz",
+  "entry_point_sha256": {
+    "mist-init.pyz": "25a670317a99aa63bde13d9a0d53f6d2bad8ad7decee02ac61bb698c0dce4e48",
+    "mist-client.pyz": "ae1aa8e2c9d2d38be62cf54d30bf9a03e5fdd81987e0b0a395e6c13ee4aadb1f",
+    "mist-exit.pyz": "6b8fa2351caf0a41092c7b4d56aa172fddd4700bb11d94dc63cfdd27b397aeed"
+  },
+  "carrier_launcher": "Mist --hysteria",
+  "carriers_still_running_after_shutdown": 0,
+  "curl_version": "curl 8.23.0 (x86_64-alpine-linux-musl) libcurl/8.23.0 OpenSSL/3.5.9 zlib/1.3.2 brotli/1.2.1 zstd/1.5.7 c-ares/1.34.9 libidn2/2.3.8 libpsl/0.21.5 nghttp2/1.70.0",
+  "hysteria_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e",
+  "fault": {
+    "action": "terminated Hysteria client A before origin released remaining bytes",
+    "short_sessions_closed_before_cut": 2,
+    "verified_curl_bytes_before_cut": 262144,
+    "file_bytes_after_cut": 1835008,
+    "same_session_paths": [
+      "A",
+      "B"
+    ],
+    "session": 2
+  },
+  "new_session_after_fault": {
+    "session": 4,
+    "attached_paths": [
+      "B"
+    ],
+    "path": "/cold-start.bin",
+    "verified_bytes": 262144
+  },
+  "curl": [
+    {
+      "path": "/before",
+      "http_status": 200,
+      "curl_connections": 1,
+      "curl_exit": 0,
+      "bytes": 16,
+      "expected_sha256": "0380d5306d2e966748e391aca7b5abae51d5db1997d1e8406d8a998fe13d8c5a",
+      "received_sha256": "0380d5306d2e966748e391aca7b5abae51d5db1997d1e8406d8a998fe13d8c5a"
+    },
+    {
+      "path": "/file.bin",
+      "http_status": 200,
+      "curl_connections": 1,
+      "curl_exit": 0,
+      "bytes": 2097152,
+      "expected_sha256": "ab0410c6eeb9e823f273830b07b84dc52fc41360b211837767ace68d975e2984",
+      "received_sha256": "ab0410c6eeb9e823f273830b07b84dc52fc41360b211837767ace68d975e2984"
+    },
+    {
+      "path": "/overlap",
+      "http_status": 200,
+      "curl_connections": 1,
+      "curl_exit": 0,
+      "bytes": 36,
+      "expected_sha256": "697cc3225d8d087bf66c07c30579972d55721f8d2189f76e25dbc1c8cd98c35d",
+      "received_sha256": "697cc3225d8d087bf66c07c30579972d55721f8d2189f76e25dbc1c8cd98c35d"
+    },
+    {
+      "path": "/cold-start.bin",
+      "http_status": 200,
+      "curl_connections": 1,
+      "curl_exit": 0,
+      "bytes": 262144,
+      "expected_sha256": "d22542aa47264fb2ce3b53bfc61e8e1511e9d32b29a4062076eacbf8c8f46e78",
+      "received_sha256": "d22542aa47264fb2ce3b53bfc61e8e1511e9d32b29a4062076eacbf8c8f46e78"
+    }
+  ],
+  "origin_accepts": 4,
+  "origin_gets": [
+    {
+      "connection": 1,
+      "path": "/before"
+    },
+    {
+      "connection": 2,
+      "path": "/file.bin"
+    },
+    {
+      "connection": 3,
+      "path": "/overlap"
+    },
+    {
+      "connection": 4,
+      "path": "/cold-start.bin"
+    }
+  ],
+  "closed_client_sessions": 4,
+  "mist_shutdown": {
+    "client": {
+      "method": "SIGTERM",
+      "returncode": 0
+    },
+    "exit": {
+      "method": "SIGTERM",
+      "returncode": 0
+    }
+  },
+  "entry_routes": {
+    "a": "127.0.0.1:60970",
+    "b": "127.0.0.2:52192",
+    "b_forwarded_to": "127.0.0.1:52192",
+    "to_exit_datagrams": 836,
+    "to_client_datagrams": 1617
+  }
+}

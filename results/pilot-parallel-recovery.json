@@ -1,0 +1,372 @@
+{
+  "passed": true,
+  "finished_utc": "2026-11-25T13:27:24.318487+00:00",
+  "windows": "Windows-11-10.0.26200-SP0",
+  "python": "3.14.3",
+  "linux": {
+    "os": "Alpine Linux v3.24",
+    "kernel": "6.6.87.2-microsoft-standard-WSL2",
+    "python": "3.14.10",
+    "transport_version": "v2.12.3",
+    "transport_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e"
+  },
+  "topology": "Windows apps, session clients and two Hysteria clients; two independent WSL stdio UDP bridges; two Linux Hysteria servers, one SharedExit and eight separate Linux TCP origins",
+  "fault": "drop both directions on the common A UDP relay after all eight prefixes and prepared B channels",
+  "windows_hysteria_sha256": "31c0fb6a92beac7fc43bef6e8a31ce681eac29d78feef7a5884f2c797bfdba24",
+  "source_sha256": {
+    "lab/session_client.py": "d56ddd1a5ea30859e38ad06078f9cc9122d48ec7d65f006646150037b50c3708",
+    "lab/session_exit.py": "dfb1d271dd91253501a70d36b3e74334ed6be0a840c53f3cf0c2c9d8442564fe",
+    "lab/shared_exit.py": "89963c45a5bec1d5950d1b52aba63dceaaa5b1b8f0a4ba98dc2a7f6544a661a4",
+    "lab/session_wire.py": "0a6fc51395e4f1e7051c0cfaa08588845f06b4106863c9f77a4949c8556e2d6d",
+    "run_multi_vm.py": "4699fc147c05548cec49e338b3d7a1e11ba47b7f943aca7b4b74cd26ddd2e7a9",
+    "lab/vm_multi_exit.py": "e63abdf2342bb7f0cc142e6877a52d7f82b9f059e9f4db9cae46b98743b5a902",
+    "lab/multi_vm_checks.py": "153b7ebbbcdaf056e0e42d648ebb34f46089078e72edbe978e20aaf588a3b8d3",
+    "lab/hy2.py": "e4a117d7116b11af171e80f78e09b7aeb603b910e80628eedeb608f84e142d40",
+    "run_vm.py": "ddd71e322fa9f7c2e04945ee300d16c23744fa7b4aa49c5ef248a09670b340b2",
+    "lab/wsl_udp_bridge.py": "dfc4e58e9c399ce97a959093962ecd37f77feb0d8e53abf0f115932595d6d120",
+    "lab/resource_sample.py": "0725622289de0c4982b3fb19f01f9103dfa34f1dd8d985b19df9d41262454d29",
+    "lab/download.py": "272c4b38c98004bfed4a2851b51f0265b67556f083e6036c43c5434b931ee19e",
+    "lab/vm_exit.py": "3a93385d46f89cb4871b145c2ecbf1c2c783327aad3712c9901640930518453f",
+    "lab/certs.py": "0ade545495180c4e61711b88884d3ab01d03f697c91470a655ea3e765de8bd78",
+    "run_lab.py": "b34b37e40e6dff84c23367414a7d65293fee9fee748f7e51446f8265e3a0fb24",
+    "run_alpha_check.py": "d16faa79e19cac396b2fbef062938bf87fc21538e474be4852682dfd00aee3c2",
+    "run_parallel_recovery_check.py": "b6359088f43ce2e07a98b4b7bcaa23328104745ee3ef4c1eafc328df68caa592"
+  },
+  "kit_sha256": "b076e405c73f7ae830664e706cc441976d267c11498135b54a3d4af4a5ac1981",
+  "trials": {
+    "healthy": {
+      "passed": true,
+      "sessions_at_barrier": 8,
+      "prepared_B_at_barrier": 8,
+      "recovery_workers_started": 0,
+      "recovery_workers_with_confirmed_B": 0,
+      "recovery_workers_alive_after_close": 0,
+      "original_workers_joined": 8,
+      "pool_after": {
+        "sessions_created": 8,
+        "sessions_closed": 8,
+        "issued_sessions": 0,
+        "active_sessions": 0,
+        "channels": 0,
+        "pending_bytes": 0
+      },
+      "normal_bidirectional_closes": 8,
+      "origin_tcp_accepts": 8,
+      "windows_resources": {
+        "before": {
+          "python_threads": 1,
+          "tcp_live": 0,
+          "udp_total": 0,
+          "child_processes": 0
+        },
+        "after": {
+          "python_threads": 1,
+          "tcp_live": 0,
+          "udp_total": 0,
+          "child_processes": 0
+        }
+      },
+      "linux_resources": {
+        "before": {
+          "python_threads": 1,
+          "tcp_live": 0,
+          "udp_total": 0,
+          "child_processes": 0
+        },
+        "after": {
+          "python_threads": 1,
+          "tcp_live": 0,
+          "udp_total": 0,
+          "child_processes": 0
+        }
+      },
+      "udp_datagram_deltas": {
+        "a": {
+          "to_exit": 3691,
+          "from_exit": 6461
+        },
+        "b": {
+          "to_exit": 11,
+          "from_exit": 16
+        }
+      },
+      "flows": [
+        {
+          "index": 0,
+          "expected_sha256": "335b4a61c3abb3f0c2b913da5deb785ed435c86162ffbe1dd9b4aeac7ae87be9",
+          "received_sha256": "335b4a61c3abb3f0c2b913da5deb785ed435c86162ffbe1dd9b4aeac7ae87be9",
+          "bytes": 1048576,
+          "prefix_before_event": 16384,
+          "app_connections": 1,
+          "app_requests": 1,
+          "normal_eof": true,
+          "exit_attachments": [
+            1
+          ]
+        },
+        {
+          "index": 1,
+          "expected_sha256": "94f1358601fe290d725b48956a5355c2b5bb3a3c2eb72c8ab60fd4c97e8cabc2",
+          "received_sha256": "94f1358601fe290d725b48956a5355c2b5bb3a3c2eb72c8ab60fd4c97e8cabc2",
+          "bytes": 1048576,
+          "prefix_before_event": 16384,
+          "app_connections": 1,
+          "app_requests": 1,
+          "normal_eof": true,
+          "exit_attachments": [
+            1
+          ]
+        },
+        {
+          "index": 2,
+          "expected_sha256": "d582fec9e086268374787a98bbb7db40f9ab6ec3c3d9c2c5133b890cb38d2b8b",
+          "received_sha256": "d582fec9e086268374787a98bbb7db40f9ab6ec3c3d9c2c5133b890cb38d2b8b",
+          "bytes": 1048576,
+          "prefix_before_event": 16384,
+          "app_connections": 1,
+          "app_requests": 1,
+          "normal_eof": true,
+          "exit_attachments": [
+            1
+          ]
+        },
+        {
+          "index": 3,
+          "expected_sha256": "98c4becbea492966b4fe9531ace25e85c95aba192e02c475b7f0406176d842f3",
+          "received_sha256": "98c4becbea492966b4fe9531ace25e85c95aba192e02c475b7f0406176d842f3",
+          "bytes": 1048576,
+          "prefix_before_event": 16384,
+          "app_connections": 1,
+          "app_requests": 1,
+          "normal_eof": true,
+          "exit_attachments": [
+            1
+          ]
+        },
+        {
+          "index": 4,
+          "expected_sha256": "64de85dbb9c2f12546b4b1e490a73fc29954343a22dc64106796671ea8f5165e",
+          "received_sha256": "64de85dbb9c2f12546b4b1e490a73fc29954343a22dc64106796671ea8f5165e",
+          "bytes": 1048576,
+          "prefix_before_event": 16384,
+          "app_connections": 1,
+          "app_requests": 1,
+          "normal_eof": true,
+          "exit_attachments": [
+            1
+          ]
+        },
+        {
+          "index": 5,
+          "expected_sha256": "8b09ce12170cedc4f75f160a6e48103bed205899532662053794f4a99284779a",
+          "received_sha256": "8b09ce12170cedc4f75f160a6e48103bed205899532662053794f4a99284779a",
+          "bytes": 1048576,
+          "prefix_before_event": 16384,
+          "app_connections": 1,
+          "app_requests": 1,
+          "normal_eof": true,
+          "exit_attachments": [
+            1
+          ]
+        },
+        {
+          "index": 6,
+          "expected_sha256": "77b31697e8e7f7904a035311d1ea8ff010b9d1b3aa87040e19643cb1a9573eda",
+          "received_sha256": "77b31697e8e7f7904a035311d1ea8ff010b9d1b3aa87040e19643cb1a9573eda",
+          "bytes": 1048576,
+          "prefix_before_event": 16384,
+          "app_connections": 1,
+          "app_requests": 1,
+          "normal_eof": true,
+          "exit_attachments": [
+            1
+          ]
+        },
+        {
+          "index": 7,
+          "expected_sha256": "f7829963ac72677eef72cf80f4dd79d36d8d790bb327cb4fbf21326017c469a7",
+          "received_sha256": "f7829963ac72677eef72cf80f4dd79d36d8d790bb327cb4fbf21326017c469a7",
+          "bytes": 1048576,
+          "prefix_before_event": 16384,
+          "app_connections": 1,
+          "app_requests": 1,
+          "normal_eof": true,
+          "exit_attachments": [
+            1
+          ]
+        }
+      ]
+    },
+    "cut_a": {
+      "passed": true,
+      "sessions_at_barrier": 8,
+      "prepared_B_at_barrier": 8,
+      "recovery_workers_started": 8,
+      "recovery_workers_with_confirmed_B": 8,
+      "recovery_workers_alive_after_close": 0,
+      "original_workers_joined": 8,
+      "pool_after": {
+        "sessions_created": 8,
+        "sessions_closed": 8,
+        "issued_sessions": 0,
+        "active_sessions": 0,
+        "channels": 0,
+        "pending_bytes": 0
+      },
+      "normal_bidirectional_closes": 8,
+      "origin_tcp_accepts": 8,
+      "windows_resources": {
+        "before": {
+          "python_threads": 1,
+          "tcp_live": 0,
+          "udp_total": 0,
+          "child_processes": 0
+        },
+        "after": {
+          "python_threads": 1,
+          "tcp_live": 0,
+          "udp_total": 0,
+          "child_processes": 0
+        }
+      },
+      "linux_resources": {
+        "before": {
+          "python_threads": 1,
+          "tcp_live": 0,
+          "udp_total": 0,
+          "child_processes": 0
+        },
+        "after": {
+          "python_threads": 1,
+          "tcp_live": 0,
+          "udp_total": 0,
+          "child_processes": 0
+        }
+      },
+      "udp_datagram_deltas": {
+        "a": {
+          "to_exit": 0,
+          "from_exit": 0
+        },
+        "b": {
+          "to_exit": 3547,
+          "from_exit": 6263
+        }
+      },
+      "flows": [
+        {
+          "index": 0,
+          "expected_sha256": "335b4a61c3abb3f0c2b913da5deb785ed435c86162ffbe1dd9b4aeac7ae87be9",
+          "received_sha256": "335b4a61c3abb3f0c2b913da5deb785ed435c86162ffbe1dd9b4aeac7ae87be9",
+          "bytes": 1048576,
+          "prefix_before_event": 16384,
+          "app_connections": 1,
+          "app_requests": 1,
+          "normal_eof": true,
+          "exit_attachments": [
+            1,
+            2
+          ]
+        },
+        {
+          "index": 1,
+          "expected_sha256": "94f1358601fe290d725b48956a5355c2b5bb3a3c2eb72c8ab60fd4c97e8cabc2",
+          "received_sha256": "94f1358601fe290d725b48956a5355c2b5bb3a3c2eb72c8ab60fd4c97e8cabc2",
+          "bytes": 1048576,
+          "prefix_before_event": 16384,
+          "app_connections": 1,
+          "app_requests": 1,
+          "normal_eof": true,
+          "exit_attachments": [
+            1,
+            2
+          ]
+        },
+        {
+          "index": 2,
+          "expected_sha256": "d582fec9e086268374787a98bbb7db40f9ab6ec3c3d9c2c5133b890cb38d2b8b",
+          "received_sha256": "d582fec9e086268374787a98bbb7db40f9ab6ec3c3d9c2c5133b890cb38d2b8b",
+          "bytes": 1048576,
+          "prefix_before_event": 16384,
+          "app_connections": 1,
+          "app_requests": 1,
+          "normal_eof": true,
+          "exit_attachments": [
+            1,
+            2
+          ]
+        },
+        {
+          "index": 3,
+          "expected_sha256": "98c4becbea492966b4fe9531ace25e85c95aba192e02c475b7f0406176d842f3",
+          "received_sha256": "98c4becbea492966b4fe9531ace25e85c95aba192e02c475b7f0406176d842f3",
+          "bytes": 1048576,
+          "prefix_before_event": 16384,
+          "app_connections": 1,
+          "app_requests": 1,
+          "normal_eof": true,
+          "exit_attachments": [
+            1,
+            2
+          ]
+        },
+        {
+          "index": 4,
+          "expected_sha256": "64de85dbb9c2f12546b4b1e490a73fc29954343a22dc64106796671ea8f5165e",
+          "received_sha256": "64de85dbb9c2f12546b4b1e490a73fc29954343a22dc64106796671ea8f5165e",
+          "bytes": 1048576,
+          "prefix_before_event": 16384,
+          "app_connections": 1,
+          "app_requests": 1,
+          "normal_eof": true,
+          "exit_attachments": [
+            1,
+            2
+          ]
+        },
+        {
+          "index": 5,
+          "expected_sha256": "8b09ce12170cedc4f75f160a6e48103bed205899532662053794f4a99284779a",
+          "received_sha256": "8b09ce12170cedc4f75f160a6e48103bed205899532662053794f4a99284779a",
+          "bytes": 1048576,
+          "prefix_before_event": 16384,
+          "app_connections": 1,
+          "app_requests": 1,
+          "normal_eof": true,
+          "exit_attachments": [
+            1,
+            2
+          ]
+        },
+        {
+          "index": 6,
+          "expected_sha256": "77b31697e8e7f7904a035311d1ea8ff010b9d1b3aa87040e19643cb1a9573eda",
+          "received_sha256": "77b31697e8e7f7904a035311d1ea8ff010b9d1b3aa87040e19643cb1a9573eda",
+          "bytes": 1048576,
+          "prefix_before_event": 16384,
+          "app_connections": 1,
+          "app_requests": 1,
+          "normal_eof": true,
+          "exit_attachments": [
+            1,
+            2
+          ]
+        },
+        {
+          "index": 7,
+          "expected_sha256": "f7829963ac72677eef72cf80f4dd79d36d8d790bb327cb4fbf21326017c469a7",
+          "received_sha256": "f7829963ac72677eef72cf80f4dd79d36d8d790bb327cb4fbf21326017c469a7",
+          "bytes": 1048576,
+          "prefix_before_event": 16384,
+          "app_connections": 1,
+          "app_requests": 1,
+          "normal_eof": true,
+          "exit_attachments": [
+            1,
+            2
+          ]
+        }
+      ]
+    }
+  }
+}

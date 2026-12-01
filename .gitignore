@@ -1,2 +1,4 @@
 .tools/
 __pycache__/
+/profiles/
+/dist/

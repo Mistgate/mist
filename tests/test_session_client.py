@@ -6,6 +6,7 @@ import select
 import socket
 import ssl
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 
@@ -16,6 +17,51 @@ from lab.session_wire import MAX_DATA, recv_msg, send_msg
 
 
 class SessionClientTests(unittest.TestCase):
+    def test_failed_owner_write_resumes_on_prepared_tls_channel(self):
+        with ExitStack() as stack:
+            directory = stack.enter_context(tempfile.TemporaryDirectory())
+            make_cert(directory)
+            token = secrets.token_bytes(32)
+            listener = stack.enter_context(socket.create_server(("127.0.0.1", 0)))
+            listener.settimeout(3)
+            exit_ = stack.enter_context(SessionExit(listener.getsockname()[1], directory, token))
+            failures = []
+
+            def write(channel, op, epoch, pos, ack, data=b""):
+                if epoch == 1 and op == "D" and data:
+                    # Make the actual SSL write on this client's worker fail before
+                    # delivering any request bytes. Its prepared B socket stays open.
+                    socket.socket.shutdown(channel, socket.SHUT_WR)
+                    try:
+                        send_msg(channel, op, epoch, pos, ack, data)
+                    except OSError as exc:
+                        failures.append(type(exc).__name__)
+                        raise
+                    self.fail("write succeeded after local TCP write shutdown")
+                return send_msg(channel, op, epoch, pos, ack, data)
+
+            stack.enter_context(patch("lab.session_client.send_msg", new=write))
+            client = stack.enter_context(SessionClient((exit_.port, exit_.port), directory, token))
+            app = stack.enter_context(socket.create_connection(("127.0.0.1", client.port), 3))
+            origin = stack.enter_context(listener.accept()[0])
+            origin.settimeout(3)
+            deadline = time.monotonic() + 3
+            while not client.snapshot()["standby_control"]["ready"] and time.monotonic() < deadline:
+                time.sleep(0.005)
+            self.assertTrue(client.snapshot()["standby_control"]["ready"])
+            app.sendall(b"once")
+            app.shutdown(socket.SHUT_WR)
+            origin_in = stack.enter_context(origin.makefile("rb"))
+            self.assertEqual(origin_in.read(), b"once")
+            origin.sendall(b"R")
+            self.assertEqual(app.recv(1), b"R")
+            self.assertEqual(len(failures), 1)
+            snapshot = client.snapshot()
+            self.assertEqual(snapshot["epoch"], 2)
+            self.assertEqual(snapshot["standby_control"]["warm_resumes"], 1)
+            self.assertEqual(exit_.snapshot()["attachments"], [1, 2])
+            self.assertFalse(select.select([listener], [], [], 0)[0], "second origin connection")
+
     def test_idle_app_receives_server_first_and_drains_more_than_one_window(self):
         with ExitStack() as stack:
             directory = stack.enter_context(tempfile.TemporaryDirectory())
