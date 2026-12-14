@@ -22,7 +22,7 @@ type packet struct {
 	b   []byte
 }
 
-func relay(ctx context.Context, in, out net.Conn, delay time.Duration) {
+func relay(ctx context.Context, in, out net.Conn, delay time.Duration, muted *atomic.Bool) {
 	q := make(chan packet, 64)
 	go func() {
 		defer close(q)
@@ -48,6 +48,12 @@ func relay(ctx context.Context, in, out net.Conn, delay time.Duration) {
 			case <-time.After(wait):
 			}
 		}
+		if muted != nil && muted.Load() {
+			// The path silently stops forwarding in both directions. Keep
+			// the connections open until the session detects the loss.
+			<-ctx.Done()
+			return
+		}
 		if _, e := out.Write(m.b); e != nil {
 			return
 		}
@@ -56,6 +62,7 @@ func relay(ctx context.Context, in, out net.Conn, delay time.Duration) {
 
 type result struct {
 	Trial, RTT  int
+	H2Silent    bool
 	Cut         bool
 	Bytes       int
 	Mbps        float64
@@ -66,12 +73,13 @@ type result struct {
 	Error       string
 }
 
-func run(parent context.Context, body []byte, i, ms int, cut bool) (r result) {
+func run(parent context.Context, body []byte, i, ms int, cut, h2 bool) (r result) {
 	ctx, cancel := context.WithTimeout(parent, 40*time.Second)
 	defer cancel()
 	r.Trial = i
 	r.RTT = ms
 	r.Cut = cut
+	r.H2Silent = h2
 	var hits atomic.Int32
 	server := session.NewServer(session.ServerConfig{Dial: func(_ context.Context, id, network, addr string) (net.Conn, error) {
 		hits.Add(1)
@@ -98,13 +106,22 @@ func run(parent context.Context, body []byte, i, ms int, cut bool) (r result) {
 				primary.Store(&stop)
 			}
 			delta := time.Duration(ms) * time.Millisecond / 2
-			go relay(ctx, b, c, delta)
-			go relay(ctx, c, b, delta)
+			go relay(ctx, b, c, delta, nil)
+			go relay(ctx, c, b, delta, nil)
 			go func() { defer stop(); server.Serve(ctx, "test", d) }()
 			return a, nil
 		}}
 	}
-	client, e := session.Connect(ctx, []session.Path{path("A"), path("B")})
+	paths := []session.Path{path("A"), path("B")}
+	var quiet atomic.Bool
+	if h2 {
+		a, closeA := delayedH2(server, "A", ms, &quiet)
+		b, closeB := delayedH2(server, "B", ms, nil)
+		defer closeA()
+		defer closeB()
+		paths = []session.Path{a, b}
+	}
+	client, e := session.Connect(ctx, paths)
 	if e != nil {
 		r.Error = e.Error()
 		return
@@ -135,7 +152,11 @@ func run(parent context.Context, body []byte, i, ms int, cut bool) (r result) {
 		case len(body) / 2:
 			if cut {
 				mid = time.Now()
-				(*primary.Load())()
+				if h2 {
+					quiet.Store(true)
+				} else {
+					(*primary.Load())()
+				}
 			}
 		case len(body)/2 + (16 << 10):
 			if cut {
@@ -156,6 +177,7 @@ func run(parent context.Context, body []byte, i, ms int, cut bool) (r result) {
 	return
 }
 func main() {
+	h2 := flag.Bool("h2", false, "use TLS/HTTP2 loopback with silent primary loss instead of a pipe close")
 	rounds := flag.Int("rounds", 3, "rounds per RTT")
 	kib := flag.Int("kib", 512, "payload size in KiB")
 	flag.Parse()
@@ -173,7 +195,7 @@ func main() {
 		var rows [8]result
 		for j, ms := range []int{50, 100, 200, 300} {
 			for k := range 2 {
-				wg.Go(func() { rows[j*2+k] = run(context.Background(), body, i, ms, (k+i)%2 == 0) })
+				wg.Go(func() { rows[j*2+k] = run(context.Background(), body, i, ms, (k+i)%2 == 0, *h2) })
 			}
 		}
 		wg.Wait()

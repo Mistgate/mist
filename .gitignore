@@ -2,3 +2,7 @@
 __pycache__/
 /profiles/
 /dist/
+/mist-alpha.zip
+/mist-lab.zip
+/go.work
+/go.work.sum

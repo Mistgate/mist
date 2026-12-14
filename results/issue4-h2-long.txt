@@ -1,0 +1,16 @@
+=== RUN   TestH2LongSession
+    mist_test.go:32: bytes_per_direction=26214400 cuts=1 epoch=2
+    mist_test.go:32: bytes_per_direction=52428800 cuts=2 epoch=3
+    mist_test.go:32: bytes_per_direction=78643200 cuts=3 epoch=4
+    mist_test.go:32: bytes_per_direction=104857600 cuts=4 epoch=5
+    mist_test.go:32: bytes_per_direction=131072000 cuts=5 epoch=6
+    mist_test.go:32: bytes_per_direction=157286400 cuts=6 epoch=7
+    mist_test.go:32: bytes_per_direction=183500800 cuts=7 epoch=8
+    mist_test.go:32: bytes_per_direction=209715200 cuts=8 epoch=9
+    mist_test.go:32: bytes_per_direction=235929600 cuts=9 epoch=10
+    mist_test.go:32: bytes_per_direction=262144000 cuts=10 epoch=11
+    mist_test.go:32: bytes_per_direction=288358400 cuts=11 epoch=12
+    mist_test.go:32: elapsed=5m0.0050086s dials=1 up=314572800 down=314572800 epoch=12 sha256=2281546b62b89d520d95cef48114b5c7784da97f70e5b6fafad04969ddacbc0a
+--- PASS: TestH2LongSession (300.02s)
+PASS
+ok  	git.mistgate.app/mistgate/mist	301.059s
