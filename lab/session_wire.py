@@ -31,7 +31,7 @@ def _check(op, size, bulk_download=False):
         return
     if op == "D" and size <= (BULK_DOWN_DATA if bulk_download else MAX_DATA):
         return
-    if op in ("O", "R", "o", "r", "Q", "H") and size == 32:
+    if op in ("O", "R", "o", "r", "I", "Q", "H") and size == 32:
         return
     if op in ("K", "C", "N", "P", "S", "V", "J", "F", "E") and size == 0:
         return

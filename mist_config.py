@@ -1,7 +1,11 @@
 """Versioned local profiles for the standalone single-service alpha."""
 
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 import json
+import hashlib
+import hmac
+import os
 from pathlib import Path
 import re
 
@@ -9,6 +13,20 @@ import re
 VERSION = 1
 REGISTRY_VERSION = 2
 REGISTRY_FILE = "access.sqlite3"
+
+
+def private_file(path):
+    """Create exclusively with owner-only permissions before writing any bytes."""
+    fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, "O_BINARY", 0), 0o600)
+    return os.fdopen(fd, "wb")
+
+
+@dataclass(frozen=True)
+class ProfileSecret:
+    seed: str = field(repr=False)
+
+    def password(self, digest):
+        return hmac.digest(bytes.fromhex(self.seed), b"mist/carrier/1\0" + digest, hashlib.sha256).hex()
 
 
 @dataclass(frozen=True)
@@ -46,7 +64,7 @@ def _unique_keys(pairs):
     return obj
 
 
-def server_carriers(directory, exit_port):
+def server_carriers(directory, exit_port, *, templates=None):
     """Read the two generated, single-service server configs before using them."""
     carriers = []
     for label in ("a", "b"):
@@ -62,7 +80,7 @@ def server_carriers(directory, exit_port):
         if cfg["tls"] != {"cert": "carrier.crt", "key": "carrier.key"}:
             raise ValueError(f"{filename} must use the profile carrier certificate and key")
         auth = cfg["auth"]
-        if (not isinstance(auth, dict) or set(auth) != {"type", "password"} or auth["type"] != "password"
+        if (not isinstance(auth, dict) or set(auth) != {"type", "password"} or auth["type"] not in ("password", "mist-profile")
                 or not isinstance(auth["password"], str) or not auth["password"]):
             raise ValueError(f"{filename} requires a carrier password")
         listen = cfg["listen"]
@@ -71,7 +89,16 @@ def server_carriers(directory, exit_port):
         port = listen.rsplit(":", 1)[1]
         if not port.isascii() or not port.isdecimal():
             raise ValueError(f"invalid UDP port in {filename}")
-        carriers.append((port_number(int(port)), auth["password"]))
+        secret = auth["password"]
+        if auth["type"] == "mist-profile":
+            if not re.fullmatch("[0-9a-f]{64}", secret):
+                raise ValueError("invalid carrier seed")
+            secret = ProfileSecret(secret)
+        carriers.append((port_number(int(port)), secret))
+        if templates is not None:
+            templates[label.upper()] = cfg
+    if isinstance(carriers[0][1], ProfileSecret) != isinstance(carriers[1][1], ProfileSecret):
+        raise ValueError("mixed Hysteria authentication modes")
     if carriers[0][0] == carriers[1][0]:
         raise ValueError("carrier UDP ports must be distinct")
     return carriers
@@ -107,3 +134,41 @@ def load_client(path):
 
 def load_exit(path):
     return ExitProfile(**_load(path, "exit", ("listen_port", "origin_port")))
+
+
+
+@contextmanager
+def identity_guard(config):
+    """The running exit holds this lock. Activation requires an offline exit."""
+    if config.registry is None:
+        yield
+        return
+    fd = os.open(config.directory / ".identity.lock", os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        try:
+            if os.name == "nt":
+                import msvcrt
+                msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            raise ValueError("exit identity in use; stop the exit before activation") from exc
+        yield
+    finally:
+        os.close(fd)
+
+
+def warn_expiry(directory, *, remaining=7 * 86400):
+    import ssl
+    import sys
+    import time
+    for name in ("server.crt", "carrier.crt"):
+        path = directory / name
+        if not path.is_file():
+            continue
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        ctx.load_verify_locations(cafile=str(path))
+        for cert in ctx.get_ca_certs():
+            if ssl.cert_time_to_seconds(cert["notAfter"]) - time.time() <= remaining:
+                print(f"mist-client: renew {name} before {cert['notAfter']}", file=sys.stderr, flush=True)

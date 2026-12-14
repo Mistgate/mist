@@ -8,15 +8,17 @@ import secrets
 import select
 import socket
 import ssl
+import sys
 import tempfile
 import time
 import unittest
-from unittest.mock import Mock, call
+from unittest.mock import Mock, call, patch
 
 from lab.certs import make_cert
 from lab.session_exit import HOST
 from lab.session_wire import GRANT_ALPN, STREAM_ALPN, read_grant_secret, recv_msg, send_msg
 from lab.shared_exit import SharedExit
+from mist_carriers import CarrierPaths, available_paths, carriers
 from mist_exit import _reload_registry
 from mist_registry import initialize
 
@@ -112,3 +114,45 @@ class RegistryReloadTests(unittest.TestCase):
                          [call(enabled), call(frozenset()), call(frozenset()), call(enabled)])
         self.assertEqual(len(errors.getvalue().splitlines()), 2)
         self.assertNotIn(key.hex(), errors.getvalue())
+
+
+class CarrierSupervisionTests(unittest.TestCase):
+    def test_external_carriers_leave_path_selection_to_client(self):
+        with carriers(None, Path(), "client") as paths:
+            self.assertEqual(available_paths(paths), ("A", "B"))
+
+    def test_lost_process_reported_once_the_other_path_remains_live(self):
+        for mode in ("client", "server"):
+            with self.subTest(mode), redirect_stderr(io.StringIO()) as events:
+                a, b = Mock(), Mock()
+                a.poll.return_value = b.poll.return_value = None
+                paths = CarrierPaths(mode, {"A": a, "B": b})
+                self.assertEqual(available_paths(paths), ("A", "B"))
+                a.poll.return_value = 0  # an unexpected clean exit counts as loss too
+                self.assertEqual(available_paths(paths), ("B",))
+                self.assertEqual(available_paths(paths), ("B",))
+                self.assertEqual(events.getvalue().count("unavailable=A"), 1)
+                b.poll.return_value = 2
+                with self.assertRaisesRegex(RuntimeError, f"all managed Hysteria {mode}"):
+                    available_paths(paths)
+                self.assertEqual(events.getvalue().count("unavailable=B"), 1)
+
+    def test_carrier_context_reaps_children_after_failure(self):
+        a, b = Mock(pid=1), Mock(pid=2)
+        for child in (a, b):
+            child.poll.return_value = None
+            child.stdout = io.BytesIO(b"server up and running\n")
+        with (tempfile.TemporaryDirectory() as root,
+              patch("mist_carriers.subprocess.Popen", side_effect=[a, b]),
+              patch("mist_carriers.print")):
+            directory = Path(root)
+            for name in ("hysteria-a.json", "hysteria-b.json"):
+                (directory / name).touch()
+            with self.assertRaisesRegex(RuntimeError, "all managed Hysteria"):
+                with carriers(sys.executable, directory, "server") as paths:
+                    a.poll.return_value = 1
+                    b.poll.return_value = 2
+                    available_paths(paths)
+        for child in (a, b):
+            child.wait.assert_called_once_with(timeout=3)
+            self.assertTrue(child.stdout.closed)

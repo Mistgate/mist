@@ -18,7 +18,7 @@ import threading
 import time
 
 from run_alpha_check import (CUT, HOST, Origin, file_sha256, require, start_curl, start_service,
-                             stop_mist, wait_for)
+                             stop_mist, wait_for, terminate)
 
 
 ROOT = Path(__file__).resolve().parent
@@ -106,7 +106,7 @@ def curl_result(job, route, *, denied=False):
             "received_sha256": hashlib.sha256(body).hexdigest()}
 
 
-def check(hysteria, bundle_dir):
+def check(hysteria, bundle_dir, *, managed=True):
     curl = shutil.which("curl.exe" if os.name == "nt" else "curl")
     require(curl is not None, "curl executable missing")
     require(hysteria.is_file(), "Hysteria executable missing, supply --hysteria FILE")
@@ -125,13 +125,16 @@ def check(hysteria, bundle_dir):
                                            timeout=30)
 
         def mist(name, role, config):
-            return start_service(stack, tmp, name, [sys.executable, "-u", scripts[role], "--config", config],
+            args = [sys.executable, "-u", scripts[role], "--config", config]
+            if managed and role == "exit":
+                args.extend(["--hysteria", hysteria])
+            return start_service(stack, tmp, name, args,
                                  tmp, "READY " + role, mist=True)
 
         def begin(port, route):
             return start_curl(stack, curl, tmp, port, route)
 
-        cli("init", "--output", profiles, "--server", HOST, "--origin-port", origin.server_port,
+        cli("init", *([] if managed else ["--legacy-shared-carriers"]), "--output", profiles, "--server", HOST, "--origin-port", origin.server_port,
             "--listen-port", owner, "--exit-port", exit_port, "--entry-a", owner_a, "--entry-b", owner_b,
             "--udp-a", udp_a, "--udp-b", udp_b)
         exit_process = mist("exit-initial", "exit", exit_config)
@@ -141,14 +144,19 @@ def check(hysteria, bundle_dir):
         require(issued == {"version": 1, "operation": "issue", "ok": True, "name": "friend", "status": "enabled"},
                 "Unexpected issue response from the local access interface")
 
-        # External carriers keep the same UDP transports live while restarting only the exit.
+        # The managed exit restarts both UDP servers. Legacy mode keeps them external.
         services = []
+        owner_forwards = []
         for profile, directory in directories.items():
+            if managed and profile == 'exit':
+                continue
             mode = "server" if profile == "exit" else "client"
             marker = "server up and running" if mode == "server" else "TCP forwarding listening"
             for label in ("a", "b"):
                 services.append(start_service(stack, tmp, f"hy-{profile}-{label}",
                                               [hysteria, mode, "-c", f"hysteria-{label}.json"], directory, marker))
+            if profile == "owner":
+                owner_forwards.extend(services[-2:])
             if profile != "exit":
                 services.append(mist(profile, "client", directory / "mist.json"))
 
@@ -168,8 +176,36 @@ def check(hysteria, bundle_dir):
         origin.release.set()
         complete_owner = curl_result(original_owner, "/owner.bin")
 
+        carrier_denials = []
+
+        def check_carriers(stage):
+            for label in ("a", "b"):
+                # A free TCP listener makes an address-in-use failure impossible.
+                probe = json.loads((directories["friend"] / f"hysteria-{label}.json").read_text())
+                probe["tcpForwarding"][0]["listen"] = "127.0.0.1:0"
+                check = directories["friend"] / f"probe-{stage}-{label}.json"
+                check.write_text(json.dumps(probe))
+                proc = subprocess.run([hysteria, "client", "-c", check.name], cwd=directories["friend"],
+                    env=dict(os.environ, HYSTERIA_DISABLE_UPDATE_CHECK="1"), capture_output=True, timeout=6)
+                require(proc.returncode != 0 and b"authentication error" in proc.stderr.lower(),
+                        "A fresh revoked carrier must receive an explicit authentication refusal")
+                carrier_denials.append([stage, label])
+
+        if managed:
+            check_carriers("live")
         shutdown = stop_mist(exit_process)
         restarted = mist("exit-restarted", "exit", exit_config)
+        if managed:
+            # The restart destroys both QUIC connections. Recreate owner carriers
+            # from the saved profile and explicitly test fresh friend credentials.
+            for proc in owner_forwards:
+                terminate(proc)
+                services.remove(proc)
+            for label in ("a", "b"):
+                services.append(start_service(stack, tmp, f"owner-restart-{label}",
+                                              [hysteria, "client", "-c", f"hysteria-{label}.json"],
+                                              directories["owner"], "TCP forwarding listening"))
+            check_carriers("after_restart")
         fresh_after_restart = curl_result(begin(owner, "/owner-after-restart"), "/owner-after-restart")
         denied_after_restart = curl_result(begin(friend, "/friend-after-restart"), "/friend-after-restart", denied=True)
         listing = json.loads(cli("access", "list", "--config", exit_config, "--json"))
@@ -185,7 +221,7 @@ def check(hysteria, bundle_dir):
                 and len({r["connection"] for r in gets}) == accepts,
                 "Origin must see one connection per allowed request and zero for both denials")
         return {
-            "passed": True, "finished_utc": datetime.now(timezone.utc).isoformat(),
+            "denied_carrier_logins": carrier_denials, "profile_carriers": managed, "passed": True, "finished_utc": datetime.now(timezone.utc).isoformat(),
             "topology": "loopback, two profile clients with two Hysteria 2 forwards each, two Hysteria 2 servers, one origin",
             "platform": platform.system(), "python": platform.python_version(),
             "curl_version": subprocess.check_output([curl, "--disable", "--version"], text=True, timeout=5).splitlines()[0],
@@ -204,11 +240,12 @@ def check(hysteria, bundle_dir):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     binary = "hysteria-windows-amd64.exe" if os.name == "nt" else "hysteria-linux-amd64"
+    parser.add_argument("--legacy-shared-carriers", action="store_true")
     parser.add_argument("--hysteria", type=Path, default=ROOT / ".tools" / binary)
     parser.add_argument("--bundle-dir", type=Path, help="Directory with mist-{init,access,client,exit}.pyz")
     parser.add_argument("--output", type=Path, help="Write the verified JSON report here (default: stdout)")
     args = parser.parse_args()
-    report = check(args.hysteria.resolve(), args.bundle_dir.resolve() if args.bundle_dir else None)
+    report = check(args.hysteria.resolve(), args.bundle_dir.resolve() if args.bundle_dir else None, managed=not args.legacy_shared_carriers)
     material = json.dumps(report, indent=2) + "\n"
     if args.output:
         args.output.parent.mkdir(exist_ok=True, parents=True)

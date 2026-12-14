@@ -10,7 +10,7 @@ import shutil
 import sys
 import tempfile
 
-from mist_config import load_exit, server_carriers
+from mist_config import load_exit, server_carriers, private_file
 from mist_identity import active_directory
 from mist_init import server_address, write_client_bundle
 from mist_registry import ProfileExists, RegistryUnavailable, UnknownProfile, issuing, list_profiles, revoke
@@ -32,9 +32,8 @@ def _publish(stage, output, rollback):
     rollback.callback(output.rmdir)
     for filename in ("server.crt", "carrier.crt", "hysteria-a.json", "hysteria-b.json", "mist.json"):
         target = output / filename
-        with (stage / filename).open("rb") as source, target.open("xb") as dest:
+        with (stage / filename).open("rb") as source, private_file(target) as dest:
             rollback.callback(target.unlink, missing_ok=True)
-            target.chmod(0o600)
             shutil.copyfileobj(source, dest)
             dest.flush()
             os.fsync(dest.fileno())

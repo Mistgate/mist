@@ -169,7 +169,7 @@ def check(hysteria, bundle_dir):
             cases[name] = result
 
         cli("init", "--output", profiles, "--server", HOST, "--origin-port", origin.server_port, "--exit-port", exit_port,
-            "--listen-port", listen, "--entry-a", entry_a, "--entry-b", entry_b, "--udp-a", udp_a, "--udp-b", udp_b)
+            "--legacy-shared-carriers", "--listen-port", listen, "--entry-a", entry_a, "--entry-b", entry_b, "--udp-a", udp_a, "--udp-b", udp_b)
         issue("friend")
         snapshots = {directory: {p.name: file_sha256(p) for p in directory.iterdir()} for directory in (owner, friend)}
         with managed(tmp, "exit-original", "exit", scripts["exit"], exit_config, hysteria):
@@ -194,8 +194,10 @@ def check(hysteria, bundle_dir):
                         "Client refresh modified an original profile")
             exercise(owner, "owner-after-prepare")
             exercise(friend, "friend-revoked-before", "revocation")
-            active = json.loads(cli("identity", "activate", "--config", exit_config, "--generation", generation).stdout)
-            require(active["generation"] == generation, "Activation selected a different generation")
+            blocked = cli("identity", "activate", "--config", exit_config, "--generation", generation, success=False)
+            require("exit identity in use" in blocked.stderr, "Live activation must fail while the old exit is running")
+        active = json.loads(cli("identity", "activate", "--config", exit_config, "--generation", generation).stdout)
+        require(active["generation"] == generation, "Activation selected a different generation")
 
         owner_updated = tmp / (owner.name + "-updated")
         friend_updated = tmp / (friend.name + "-updated")

@@ -1,12 +1,15 @@
 """Shared-listener isolation, authorization and resource limits on real TLS sockets."""
 
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import ExitStack
+from contextlib import ExitStack, closing, redirect_stderr
 import gc
 import hashlib
+import io
+from pathlib import Path
 import secrets
 import select
 import socket
+import sqlite3
 import ssl
 import tempfile
 import threading
@@ -19,7 +22,9 @@ from lab.certs import make_cert
 from lab.session_client import SessionClient
 from lab.session_exit import SessionExit
 from lab.session_wire import GRANT_ALPN, STREAM_ALPN, STREAM_CONTROL_ALPN, read_grant_secret, recv_msg, send_msg
-from lab.shared_exit import SharedExit
+from lab.shared_exit import SharedExit, profile_tag
+from mist_exit import _reload_registry, _report
+from mist_registry import initialize, revoke
 
 
 HOST = "127.0.0.1"
@@ -96,6 +101,142 @@ class SharedExitTests(unittest.TestCase):
                 self.assertEqual(channel.selected_alpn_protocol(), GRANT_ALPN)
                 channel.sendall(key)
                 return read_grant_secret(channel, time.monotonic() + 3)
+
+    def test_profile_quota_reserves_capacity_for_others_and_logs_only_safe_labels(self):
+        origin = self.listener()
+        first, other, invalid = (secrets.token_bytes(32) for _ in range(3))
+        hashes = frozenset(hashlib.sha256(key).digest() for key in (first, other))
+        label = profile_tag(hashlib.sha256(first).digest())
+        shared = self.shared(origin_port=origin.getsockname()[1], allowed_key_hashes=hashes,
+                             max_sessions=3, max_per_profile=2)
+        active, unused = (self.profile_grant(shared, first) for _ in range(2))
+        channel, peer = self.open(shared, active, origin)
+        self.data(channel, peer, b"secret")
+        for key in (first, invalid):
+            with self.assertRaises(ConnectionError):
+                self.profile_grant(shared, key)
+        self.assertEqual(shared.snapshot()["profile_slots"], {label: 2})
+        second, second_peer = self.open(shared, self.profile_grant(shared, other), origin)
+        send_msg(channel, "C", 1, 6, 0)
+        self.assertEqual(recv_msg(channel), ("C", 1, 0, 6, b""))
+        self.wait_for(lambda: shared.snapshot()["issued_sessions"] == 2, "quota did not recover")
+        self.assertNotEqual(self.profile_grant(shared, first), unused)
+        self.data(second, second_peer, b"neighbor")
+        log = io.StringIO()
+        with redirect_stderr(log):
+            _report(shared)
+        text = log.getvalue()
+        self.assertIn(f"profile={label} event=profile_limit count=1", text)
+        self.assertIn(f"profile={label} event=up_bytes count=6", text)
+        self.assertIn("profile=- event=grant_denied count=1", text)
+        for secret in (first, other, invalid, active, unused, *hashes):
+            self.assertNotIn(secret.hex(), text)
+        self.assertNotIn("secret", text)
+        self.assertNotIn(profile_tag(hashlib.sha256(invalid).digest()), text)
+        self.assertEqual(shared.drain_events(), {})
+        self.assertEqual(shared.snapshot()["event_counts"]["profile_limit"], 1)
+
+    def test_concurrent_grants_are_counted_atomically_against_profile_limit(self):
+        first, other = (secrets.token_bytes(32) for _ in range(2))
+        origin_port = self.listener().getsockname()[1]
+        shared = self.shared(origin_port=origin_port, allowed_key_hashes=frozenset((first, other)),
+                             max_sessions=8, max_per_profile=2)
+        barrier = threading.Barrier(8)
+
+        def reserve(_):
+            barrier.wait(timeout=3)
+            try:
+                return shared.issue(origin_port, owner_hash=first)
+            except RuntimeError:
+                return None
+
+        with ThreadPoolExecutor(8) as pool:
+            grants = list(pool.map(reserve, range(8)))
+        self.assertEqual(sum(bool(g) for g in grants), 2)
+        self.assertEqual(shared.snapshot()["event_counts"]["profile_limit"], 6)
+        self.assertEqual(len(shared.issue(origin_port, owner_hash=other)), 32)
+
+    def test_absolute_age_wins_over_heartbeat_and_releases_the_profile_slot(self):
+        key = secrets.token_bytes(32)
+        digest = hashlib.sha256(key).digest()
+        origin = self.listener()
+        shared = self.shared(origin_port=origin.getsockname()[1], allowed_key_hashes=frozenset((digest,)),
+                             max_per_profile=1, ttl=10, max_session_age=0.4)
+        token = self.profile_grant(shared, key)
+        channel, peer = self.open(shared, token, origin)
+        send_msg(channel, "D", 1, 0, 0)
+        self.assertEqual(recv_msg(channel), ("D", 1, 0, 0, b""))
+        time.sleep(0.1)
+        send_msg(channel, "D", 1, 0, 0)
+        self.assertEqual(recv_msg(channel), ("D", 1, 0, 0, b""))
+        self.assertEqual(peer.recv(1), b"")
+        self.wait_for(lambda: shared.snapshot()["issued_sessions"] == 0, "max age retained quota")
+        self.assertEqual(shared.snapshot()["terminal_counts"], {"max_age": 1})
+        self.assertNotEqual(self.profile_grant(shared, key), token)
+
+    def test_exclusive_registry_lock_freezes_grants_and_only_preserves_established_sessions(self):
+        path = Path(self.directory) / "contention.sqlite3"
+        origin, key = self.listener(), secrets.token_bytes(32)
+        digest = hashlib.sha256(key).digest()
+        initialize(path, "example", key)
+        shared = self.shared(origin_port=origin.getsockname()[1], allowed_key_hashes=frozenset())
+        self.assertTrue(_reload_registry(shared, path, True))
+        active, unused = (self.profile_grant(shared, key) for _ in range(2))
+        owner, peer = self.open(shared, active, origin)
+        with redirect_stderr(io.StringIO()), closing(sqlite3.connect(path)) as db:
+            db.execute("BEGIN EXCLUSIVE")
+            self.assertFalse(_reload_registry(shared, path, True))
+            self.assertFalse(shared.key_enabled(digest))
+            self.assertEqual(shared.allowed_keys(), {digest})
+            self.assertEqual(shared.snapshot()["issued_sessions"], 1)
+            with self.assertRaises(ConnectionError):
+                self.profile_grant(shared, key)
+            self.data(owner, peer, b"active")
+            db.rollback()
+            self.assertTrue(_reload_registry(shared, path, False))
+            self.assertTrue(shared.key_enabled(digest))
+            self.rejected(self.channel(shared), "O", 1, 0, 0, unused)
+            self.data(owner, peer, b"still active", 6)
+            self.assertEqual(len(self.profile_grant(shared, key)), 32)
+            shared.registry_busy()
+            revoke(path, "example")
+            self.assertTrue(_reload_registry(shared, path, False))
+            self.assertFalse(shared.key_enabled(digest))
+            self.assertEqual(shared.allowed_keys(), frozenset())
+            self.assertEqual(peer.recv(1), b"")
+            self.wait_for(lambda: shared.snapshot()["issued_sessions"] == 0, "revocation did not retire")
+            self.assertEqual(shared.snapshot()["terminal_counts"], {"revoked": 1})
+
+    def test_registry_busy_cannot_extend_grace_without_a_successful_read(self):
+        key = secrets.token_bytes(32)
+        digest = hashlib.sha256(key).digest()
+        origin = self.listener()
+        shared = self.shared(origin_port=origin.getsockname()[1], allowed_key_hashes=frozenset((digest,)))
+        token = self.profile_grant(shared, key)
+        owner, peer = self.open(shared, token, origin)
+        with patch("lab.shared_exit.REGISTRY_GRACE", 0.25):
+            shared.registry_busy()
+        shared.registry_busy()
+        self.assertFalse(shared.key_enabled(digest))
+        # The origin must be cut within the original deadline. A TLS read
+        # already blocked in a handler may take another socket timeout to exit.
+        peer.settimeout(0.9)
+        self.assertEqual(peer.recv(1), b"")
+        owner.close()
+        self.wait_for(lambda: shared.snapshot()["issued_sessions"] == 0, "expired sessions retained")
+        self.assertEqual(shared.snapshot()["terminal_counts"], {"registry_timeout": 1})
+        self.assertFalse(shared.key_enabled(digest))
+        shared.replace_allowed_keys(frozenset((digest,)))
+        self.assertNotEqual(self.profile_grant(shared, key), token)
+        self.rejected(self.channel(shared), "R", 2, 0, 0, token)
+
+    def test_invalid_quota_and_age_rejected(self):
+        for value in (0, -1, True, 1.5, 65):
+            with self.subTest(max_per_profile=value), self.assertRaises(ValueError):
+                SharedExit(self.directory, max_per_profile=value)
+        for value in (0, -1, True, float("inf"), float("nan")):
+            with self.subTest(max_session_age=value), self.assertRaises(ValueError):
+                SharedExit(self.directory, max_session_age=value)
 
     def test_revoke_invalidates_active_standby_and_unused_grants_of_only_one_profile(self):
         origin = self.listener()

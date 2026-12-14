@@ -90,11 +90,14 @@ class _Handler(socketserver.BaseRequestHandler):
 
     def handle_protocol(self, channel, deadline):
         session = None
+        operation = None
         try:
             frame = recv_msg(channel)
+            operation = frame[0]
             session = self.server.acquire_session(channel, frame)
             if channel.selected_alpn_protocol() in CONTROL_PROTOCOLS:
                 frame = self.standby(session, channel, frame)
+                operation = frame[0]
             elif frame[0] == "Q":
                 # A status query never attaches this channel or extends the session TTL.
                 with session.lock:
@@ -103,43 +106,68 @@ class _Handler(socketserver.BaseRequestHandler):
                 return
             with session.lock:
                 session.attach(channel, frame, self.client_address[0])
-                confirmed = session._send_attach_reply(channel, session._epoch)
+                epoch = session._epoch
+            confirmed = session._send_attach_reply(channel, epoch)
+            with session.lock:
+                if channel is not session._owner:
+                    return
                 notifications = session._notifications and confirmed
                 origin = session._origin
                 notified = notifications and (bool(session._pending) or session._down_fin)
                 if notified:
-                    send_msg(channel, "N", session._epoch, 0, 0)
                     session._notices_sent += 1
+            if notified:
+                send_msg(channel, "N", epoch, 0, 0)
             while not session.stopping.is_set():
+                operation = None
                 # SSL may already have decrypted bytes beyond the last frame.
                 if notifications and not channel.pending():
                     readers = [channel, session.wake_reader]
                     if not notified and not session._down_fin:
                         readers.append(origin)
                     ready, _, _ = select.select(readers, [], [], 0.25)
+                    reverse = None
+                    notify = False
                     with session.lock:
                         if channel is not session._owner:
                             return
                         if session.wake_reader in ready:
                             session.wake_reader.recv(4096)
                             if session._reverse_pending:
-                                send_msg(channel, "V", session._epoch, session._reverse_marker, 0)
+                                reverse = session._reverse_marker
                                 session._reverse_pending = False
-                        if channel not in ready:
-                            if origin in ready:
-                                send_msg(channel, "N", session._epoch, 0, 0)
-                                session._notices_sent += 1
-                                notified = True
-                            continue
+                        if channel not in ready and origin in ready:
+                            session._notices_sent += 1
+                            notified = notify = True
+                    if reverse is not None:
+                        send_msg(channel, "V", epoch, reverse, 0)
+                    if notify:
+                        send_msg(channel, "N", epoch, 0, 0)
+                    if channel not in ready:
+                        continue
                 frame = recv_msg(channel)
+                operation = frame[0]
                 with session.lock:
                     if frame[0] == "P":
                         session.mark_path(channel, frame)
                         continue
-                    if not session.exchange(channel, frame):
+                    reply = session.exchange(channel, frame)
+                    if reply[0] == "C":
+                        # The shared sweeper can close the channel as soon
+                        # as a terminal state becomes visible to it.
+                        send_msg(channel, *reply)
                         return
                     # A data-bearing D has already told the client about this chunk.
                     notified = bool(session._pending)
+                # The immutable reply belongs only to this channel/epoch. Slow
+                # TLS writes cannot block a takeover, revocation or TTL expiry.
+                if len(reply[-1]) > MAX_DATA:
+                    send_msg(channel, *reply, bulk_download=True)
+                else:
+                    send_msg(channel, *reply)
+        except (OSError, ValueError) as exc:
+            self.server.protocol_error(channel, exc, operation)
+            raise
         finally:
             if session is not None:
                 try:
@@ -170,6 +198,9 @@ class _Listener(socketserver.ThreadingTCPServer):
         return self.session
 
     def release_session(self, channel, session):
+        pass
+
+    def protocol_error(self, channel, exc, operation=None):
         pass
 
     def get_request(self):
@@ -206,7 +237,7 @@ class _Listener(socketserver.ThreadingTCPServer):
 class SessionExit:
     def __init__(self, origin_port, tempdir, token, *, ttl=15, bind_host=HOST, allowed_peers=None,
                  reply_coalesce_seconds=DEFAULT_REPLY_COALESCE_SECONDS, fit_tls_record=False,
-                 bulk_download=False, bulk_read_bytes=BULK_DOWN_DATA):
+                 bulk_download=False, bulk_read_bytes=BULK_DOWN_DATA, allow_initial_recovery=False):
         if not isinstance(token, bytes) or len(token) != 32:
             raise ValueError("session token must be 32 bytes")
         if not isinstance(origin_port, int) or not 1 <= origin_port <= 65535:
@@ -237,6 +268,8 @@ class SessionExit:
         self.stopping = threading.Event()
         self._origin = None
         self._owner = None
+        self._allow_initial_recovery = allow_initial_recovery
+        self._unconfirmed_open = False
         self._control = None
         self._control_epoch = 0
         self._standby_opens = 0
@@ -346,6 +379,7 @@ class SessionExit:
                 or self._bulk_download != (protocol == BULK_CONTROL_ALPN)):
             raise FrameError("standby authentication refused")
         self._control = channel
+        self._unconfirmed_open = False
         self._control_epoch = epoch
         self._standby_opens += 1
 
@@ -379,14 +413,15 @@ class SessionExit:
                 or self.stopping.is_set() or marker <= self._path_marker or ack != 0):
             raise FrameError("invalid path marker")
         self._path_marker = marker
+        self._unconfirmed_open = False
         self._retryable_resume = None
 
     def attach(self, channel, frame, peer_ip):
         op, epoch, pos, ack, payload = frame
-        notifications = op in ("o", "r", "T")
+        notifications = op in ("o", "r", "T", "I")
         op = op.upper()
         self.expire()
-        if (op not in ("O", "R", "T") or not hmac.compare_digest(payload[:32], self._token)
+        if (op not in ("O", "R", "T", "I") or not hmac.compare_digest(payload[:32], self._token)
                 or self._terminal is not None or self.stopping.is_set()):
             raise FrameError("attachment refused")
         protocol = channel.selected_alpn_protocol()
@@ -394,7 +429,17 @@ class SessionExit:
         bulk = protocol in (BULK_ALPN, BULK_CONTROL_ALPN)
         if bulk and not self._allow_bulk_download:
             raise FrameError("extended downstream window unavailable")
-        if op != "O" and (stream != self._stream or bulk != self._bulk_download):
+        # A may have died either side of the initial OPEN commit. The same
+        # one-use grant permits exactly one recovery on B, never a new service
+        # socket for an already active, expired, or closed session.
+        if op == "I":
+            if ((epoch, pos, ack) != (2, 0, 0)
+                    or protocol not in (STREAM_ALPN, BULK_ALPN, RESUME_ALPN)
+                    or (self._epoch == 0 and not self._allow_initial_recovery)
+                    or (self._epoch != 0 and not (self._epoch == 1 and self._unconfirmed_open))):
+                raise FrameError("invalid initial recovery")
+        opening = op == "O" or (op == "I" and self._epoch == 0)
+        if not opening and (stream != self._stream or bulk != self._bulk_download):
             raise FrameError("resume changed stream capabilities")
         retryable = None
         if op == "T":
@@ -419,10 +464,10 @@ class SessionExit:
                 return
             if payload[-1] == 1:
                 retryable = request
-        if len(self._attachments) >= MAX_ATTACHMENTS:
+        if len(self._attachments) >= MAX_ATTACHMENTS or epoch > MAX_ATTACHMENTS:
             raise FrameError("attachment limit reached")
-        if op == "O":
-            if self._epoch or (epoch, pos, ack) != (1, 0, 0):
+        if opening:
+            if self._epoch or (op == "O" and (epoch, pos, ack) != (1, 0, 0)):
                 raise FrameError("invalid initial attachment")
             try:
                 self._origin = socket.create_connection((HOST, self.origin_port), timeout=1)
@@ -441,6 +486,7 @@ class SessionExit:
             self._ack_down(ack)
             self._bulk_streak = 0
         self._owner = channel
+        self._unconfirmed_open = op == "O"
         if self._control is channel:
             self._standby_promotions += 1
         self._retire_control(new_owner=channel)
@@ -455,7 +501,11 @@ class SessionExit:
         self._last_seen = time.monotonic()
 
     def _send_attach_reply(self, channel, epoch):
-        send_msg(channel, "K", epoch, self._down, self._up)
+        with self.lock:
+            if self._owner is not channel or self._epoch != epoch:
+                return False
+            down, up = self._down, self._up
+        send_msg(channel, "K", epoch, down, up)
         return True
 
     def exchange(self, channel, frame):
@@ -470,6 +520,7 @@ class SessionExit:
         if (op == "F" and (not self._stream or data)) or (self._up_fin and fresh):
             raise FrameError("write past upstream end or unsupported FIN")
         self._ack_down(ack)
+        self._unconfirmed_open = False
         self._retryable_resume = None
         self._last_seen = time.monotonic()
         if op == "C":
@@ -499,13 +550,8 @@ class SessionExit:
                 self._finish("origin_error")
                 raise
         if self._terminal is not None:
-            send_msg(channel, "C", epoch, self._down, self._up)
-            return False
-        if len(self._pending) > MAX_DATA:
-            send_msg(channel, "D", epoch, self._down, self._up, self._pending, bulk_download=self._bulk_download)
-        else:
-            send_msg(channel, "E" if self._down_fin else "D", epoch, self._down, self._up, self._pending)
-        return True
+            return "C", epoch, self._down, self._up, b""
+        return "E" if self._down_fin else "D", epoch, self._down, self._up, self._pending
 
     def _read_origin(self, short_write):
         # Try the normal immediate read first. A local responder may still be

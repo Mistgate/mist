@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import threading
 import time
 
@@ -31,6 +32,30 @@ def _finish(process):
     except subprocess.TimeoutExpired:
         process.kill()
         process.wait()
+
+
+class CarrierPaths:
+    """Polled by the owning accept loop. Existing streams keep their original path order."""
+
+    def __init__(self, mode, processes):
+        self.mode = mode
+        self._active = dict(processes)
+
+    def available(self):
+        for label, process in tuple(self._active.items()):
+            code = process.poll()
+            if code is not None:
+                del self._active[label]
+                print(f"DEGRADED {self.mode} unavailable={label} reason=carrier_exited code={code}",
+                      file=sys.stderr, flush=True)
+        if not self._active:
+            raise RuntimeError(f"all managed Hysteria {self.mode} paths exited")
+        return tuple(self._active)
+
+
+def available_paths(paths):
+    """Unmanaged paths have no child process to supervise."""
+    return paths.available() if isinstance(paths, CarrierPaths) else paths
 
 
 @contextmanager
@@ -86,4 +111,4 @@ def carriers(executable, directory, mode, *, stop=None):
             only = next(iter(active))
             missing = "B" if only == "A" else "A"
             print(f"DEGRADED client active={only} unavailable={missing} reason=carrier_connect_timeout", flush=True)
-        yield tuple(active)
+        yield CarrierPaths(mode, active)

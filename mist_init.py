@@ -1,6 +1,7 @@
 """Create paired profiles for a Mist alpha client and a single-service exit."""
 
 import argparse
+import hashlib
 from ipaddress import IPv4Address
 import json
 import os
@@ -12,13 +13,12 @@ import tempfile
 from lab.certs import make_cert
 from mist_config import REGISTRY_FILE, REGISTRY_VERSION, VERSION, load_exit, port_number, server_carriers
 from mist_registry import initialize
+from mist_config import ProfileSecret, private_file
 
 
 def write_config(path, data):
-    with path.open("x", encoding="utf-8") as output:
-        path.chmod(0o600)
-        json.dump(data, output, indent=2)
-        output.write("\n")
+    with private_file(path) as output:
+        output.write((json.dumps(data, indent=2) + "\n").encode())
 
 
 def server_address(server, option="--server"):
@@ -37,6 +37,8 @@ def write_client_bundle(directory, server, listen_port, entry_a, entry_b, exit_p
                  role="client", listen_port=listen_port, entry_a=entry_a, entry_b=entry_b))
     for label, tcp, destination, (udp, password) in zip(("a", "b"), (entry_a, entry_b),
                                                         (address, secondary), carriers, strict=True):
+        if isinstance(password, ProfileSecret):
+            password = password.password(hashlib.sha256(access_key).digest())
         write_config(directory / f"hysteria-{label}.json", {
             "server": f"{destination}:{udp}", "auth": password,
             "tls": {"sni": "localhost", "ca": "carrier.crt"},
@@ -74,8 +76,8 @@ def upgrade_exit(config_path, output):
         stage = Path(tmp) / "exit"
         stage.mkdir(mode=0o700)
         for name in ("server.crt", "server.key", "carrier.crt", "carrier.key", "hysteria-a.json", "hysteria-b.json"):
-            shutil.copyfile(old.directory / name, stage / name)
-            (stage / name).chmod(0o600)
+            with private_file(stage / name) as out:
+                out.write((old.directory / name).read_bytes())
         server_carriers(stage, old.listen_port)
         initialize_exit(stage, old.listen_port, old.origin_port, old.access_key)
         publish_directory(stage, output)
@@ -118,11 +120,12 @@ def create_profiles(args):
         bind_host = str(address) if address.is_loopback else "0.0.0.0"
         carriers = []
         for label, udp in (("a", args.udp_a), ("b", args.udp_b)):
-            password = secrets.token_urlsafe(32)
-            carriers.append((udp, password))
+            legacy = getattr(args, "legacy_shared_carriers", False)
+            password = secrets.token_hex(32)
+            carriers.append((udp, password if legacy else ProfileSecret(password)))
             filename = f"hysteria-{label}.json"
             write_config(peer / filename, {
-                "listen": f"{bind_host}:{udp}", "auth": {"type": "password", "password": password},
+                "listen": f"{bind_host}:{udp}", "auth": {"type": "password" if legacy else "mist-profile", "password": password},
                 "tls": {"cert": "carrier.crt", "key": "carrier.key"},
                 "acl": {"inline": [f"direct(127.0.0.1, tcp/{args.exit_port})", "reject(all)"]},
             })
@@ -146,6 +149,8 @@ def main():
     parser.add_argument("--entry-b", type=int, default=17872)
     parser.add_argument("--udp-a", type=int, default=4433)
     parser.add_argument("--udp-b", type=int, default=4434)
+    parser.add_argument("--legacy-shared-carriers", action="store_true",
+                        help="external-carrier compatibility only: shared passwords survive profile revocation")
     args = parser.parse_args()
     try:
         if args.upgrade_exit:

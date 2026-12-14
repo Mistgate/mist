@@ -15,11 +15,13 @@ import ssl
 import sys
 import tempfile
 import time
+import threading
 from zipfile import BadZipFile, ZIP_STORED, ZipFile, ZipInfo
 
 from mist_config import _unique_keys, load_client, load_exit, port_number
 
 
+_activation = threading.Lock()
 ORIGINAL = "original"
 CERTIFICATES = ("server.crt", "carrier.crt")
 MAX_CERT = 8192
@@ -193,8 +195,8 @@ def _sync_directory(path):
 
 
 def _write(path, data):
-    with path.open("xb") as out:
-        path.chmod(0o600)
+    from mist_config import private_file
+    with private_file(path) as out:
         out.write(data)
         out.flush()
         os.fsync(out.fileno())
@@ -257,7 +259,16 @@ def prepare(config, output):
     return {"generation": generation, "sha256": sha256(data).hexdigest(), "output": str(output)}
 
 
+
+
+
 def activate(config, generation, *, rollback=False):
+    from mist_config import identity_guard
+    with _activation, identity_guard(config):
+        return _activate(config, generation, rollback=rollback)
+
+
+def _activate(config, generation, *, rollback=False):
     from mist_registry import _check_version, _connection
 
     _managed(config)

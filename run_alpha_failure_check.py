@@ -192,7 +192,7 @@ def scenario(scripts, hysteria, curl, fault):
         profiles = tmp / "profiles"
         listen, exit_port, a, b, udp_a, udp_b = allocate_ports(origin.server_port)
         subprocess.run([sys.executable, scripts["init"], "--output", profiles, "--server", HOST,
-                        "--origin-port", str(origin.server_port), "--listen-port", str(listen),
+                        "--legacy-shared-carriers", "--origin-port", str(origin.server_port), "--listen-port", str(listen),
                         "--exit-port", str(exit_port), "--entry-a", str(a), "--entry-b", str(b),
                         "--udp-a", str(udp_a), "--udp-b", str(udp_b)], cwd=tmp, check=True,
                        stdout=subprocess.DEVNULL, timeout=30)

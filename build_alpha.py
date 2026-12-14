@@ -12,7 +12,7 @@ MODULES = {
     "init": ("lab/certs.py", "mist_registry.py"),
     "access": ("lab/certs.py", "mist_registry.py", "mist_identity.py", "mist_init.py"),
     "identity": ("lab/certs.py", "mist_registry.py", "mist_init.py"),
-    "exit": ("mist_carriers.py", "mist_registry.py", "mist_identity.py", "lab/session_wire.py", "lab/session_exit.py", "lab/shared_exit.py"),
+    "exit": ("mist_carrier_auth.py", "mist_carriers.py", "mist_registry.py", "mist_identity.py", "lab/session_wire.py", "lab/session_exit.py", "lab/shared_exit.py"),
     "client": ("mist_carriers.py", "lab/session_wire.py", "lab/session_client.py"),
 }
 

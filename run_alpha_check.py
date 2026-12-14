@@ -295,6 +295,7 @@ def check(hysteria, bundle_dir, managed=False, relay_b=False):
         relay_counts = stack.enter_context(loopback_relay_b(udp_b)) if relay_b else None
         init = subprocess.run([sys.executable, scripts["init"], "--output", profiles, "--server", HOST,
                                *(["--server-b", RELAY_B] if relay_b else []),
+                               *([] if managed else ["--legacy-shared-carriers"]),
                                "--origin-port", str(port), "--listen-port", str(listen), "--exit-port", str(exit_port),
                                "--entry-a", str(entry_a), "--entry-b", str(entry_b),
                                "--udp-a", str(udp_a), "--udp-b", str(udp_b)],

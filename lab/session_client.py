@@ -25,8 +25,10 @@ DEFAULT_STREAM_PROBE_INTERVAL = 0.1
 _STREAM_ACTIVE_WINDOW = 1.0
 MIN_SUSPECT = 0.025
 DEFAULT_CONFIRM_FLOOR = 0.480
+DEFAULT_OPEN_TIMEOUT = 1.5
 _PROBE_BUDGET = 0.10
 _WARM_SAMPLES = 4
+_WARM_PROBE_MAX = 0.2
 _FLOW_POLL = 0.05
 
 
@@ -134,7 +136,7 @@ class SessionClient:
     def __init__(self, ports, tempdir, token, *, path_timeout=0.6, adaptive=True,
                  confirm_floor=DEFAULT_CONFIRM_FLOOR, standby="warm",
                  stream_probe_interval=DEFAULT_STREAM_PROBE_INTERVAL, fit_tls_record=False,
-                 bulk_download=False):
+                 bulk_download=False, open_timeout=DEFAULT_OPEN_TIMEOUT):
         self._ports = tuple(ports)
         if len(self._ports) not in (1, 2) or any(not 0 < p < 65536 for p in self._ports):
             raise ValueError("expected one or two loopback TCP entry ports")
@@ -143,6 +145,8 @@ class SessionClient:
             raise ValueError("expected a 32-byte session token")
         if not math.isfinite(path_timeout) or path_timeout <= 0:
             raise ValueError("path_timeout must be positive and finite")
+        if not math.isfinite(open_timeout) or open_timeout <= 0:
+            raise ValueError("open_timeout must be positive and finite")
         if not math.isfinite(confirm_floor) or confirm_floor <= 0:
             raise ValueError("confirm_floor must be positive and finite")
         if standby not in ("cold", "warm"):
@@ -167,6 +171,9 @@ class SessionClient:
         self._query_trace = {}
         self._token = token
         self._timeout = path_timeout
+        self._open_timeout = max(path_timeout, open_timeout)
+        self._open_rtt = 0.0
+        self._initial_protocol = None
         self._adaptive = adaptive
         self._confirm_floor = confirm_floor
         self._rtt = None
@@ -222,6 +229,8 @@ class SessionClient:
         with self._lock:
             return {
                 "epoch": self._epoch,
+                "open_timeout_seconds": self._open_timeout,
+                "open_rtt_ms": round(self._open_rtt * 1000, 3) if self._open_rtt else None,
                 "upstream_acked": self._up,
                 "downstream_delivered": self._down,
                 "stream_mode": self._stream,
@@ -317,7 +326,7 @@ class SessionClient:
 
     def _prepare(self):
         # This worker never touches A and relinquishes B before the session worker uses it.
-        deadline = time.monotonic() + min(self._timeout, 1.0)
+        deadline = time.monotonic() + min(self._open_timeout, DEFAULT_OPEN_TIMEOUT)
         timing = {}
         probe = None
         try:
@@ -383,14 +392,18 @@ class SessionClient:
             raw.settimeout(_remaining(deadline))
             return self._tls.wrap_socket(raw, server_hostname="localhost")
 
-    def _attach(self, port, epoch):
+    def _attach(self, port, epoch, *, recover_open=False):
         up, down = self._up, self._down
-        resume = epoch != 1
+        resume = epoch != 1 and not recover_open
         operation_id = secrets.token_bytes(16) if resume else b""
-        deadline = time.monotonic() + self._timeout * (2 if resume else 1)
+        # A cold attempt includes TLS and one request/reply. Reserve up to
+        # three observed RTTs without lengthening the active path detector.
+        with self._lock:
+            rtt = max(self._open_rtt, self._auth_rtt, self._rtt or 0)
+        budget = min(self._open_timeout, max(self._timeout, 3 * rtt)) if resume else self._open_timeout
+        deadline = time.monotonic() + budget * (2 if resume else 1)
         attempt = 1
         while True:
-            attempt_end = min(deadline, time.monotonic() + self._timeout)
             channel = None
             if resume and attempt == 1:
                 with self._lock:
@@ -400,14 +413,22 @@ class SessionClient:
                     if channel is not None:
                         self._control_counts["warm_resumes"] += 1
             prepared = channel is not None
+            attempt_end = min(deadline, time.monotonic() + (self._timeout if prepared else budget))
             if not prepared:
                 channel = self._connect_tls(port, attempt_end)
-            op = "o"
+            op = "I" if recover_open else "o"
             try:
                 body = self._token
                 protocol = channel.selected_alpn_protocol()
                 stream = protocol in STREAM_PROTOCOLS
                 bulk = protocol in (BULK_ALPN, BULK_CONTROL_ALPN)
+                if recover_open:
+                    if (protocol not in (STREAM_ALPN, RESUME_ALPN, BULK_ALPN)
+                            or (self._initial_protocol is not None and protocol != self._initial_protocol)):
+                        raise FrameError("initial recovery changed stream capabilities")
+                    self._event("recover_open", epoch)
+                elif not resume:
+                    self._initial_protocol = protocol
                 if resume and (stream != self._stream or bulk != self._bulk_download):
                     raise FrameError("session stream capability changed on resume")
                 if resume:
@@ -424,6 +445,7 @@ class SessionClient:
                     if attempt == 2:
                         self._event("resume_retry", epoch)
                 channel.settimeout(_remaining(attempt_end))
+                started = time.monotonic()
                 send_msg(channel, op, epoch, up, down, body)
                 channel.settimeout(_remaining(attempt_end))
                 kind, seen_epoch, pos, ack, _ = recv_msg(channel)
@@ -436,6 +458,8 @@ class SessionClient:
                 # the pending bytes intact for the next authenticated carrier.
                 self._pending = self._pending[ack - up:]
                 with self._lock:
+                    if not resume:
+                        self._open_rtt = time.monotonic() - started
                     self._stream = stream
                     self._bulk_download = bulk
                     self._epoch = epoch
@@ -478,7 +502,7 @@ class SessionClient:
                 self._failover_attempts += 1
         self._event("attempt", epoch)
         try:
-            channel = self._attach(port, epoch)
+            channel = self._attach(port, epoch, recover_open=(epoch == 2 and self._epoch == 0))
         except OSError as exc:
             if _fatal_tls(exc):
                 raise
@@ -500,7 +524,11 @@ class SessionClient:
                     if self._stop.is_set():
                         return True
                     if app in readable:
-                        self._pending = app.recv(MAX_DATA)
+                        try:
+                            self._pending = app.recv(MAX_DATA)
+                        except OSError:
+                            self._abort(channel, epoch)
+                            raise
                         if not self._pending:
                             send_msg(channel, "C", epoch, self._up, self._down)
                             self._event("app_closed", epoch)
@@ -524,10 +552,15 @@ class SessionClient:
                     self._sample(time.monotonic() - started)
                 # A failed local send is terminal: the local TCP socket might
                 # already have accepted part of the chunk.
-                if data:
-                    app.sendall(data)
                 with self._lock:
                     self._up = ack
+                if data:
+                    try:
+                        app.sendall(data)
+                    except OSError:
+                        self._abort(channel, epoch)
+                        raise
+                with self._lock:
                     self._down += len(data)
                 # Promptly release the exit's downstream buffer and let the
                 # next chunk through, even if our application has no input.
@@ -563,6 +596,9 @@ class SessionClient:
                     self._pending = app.recv(self._stream_read_limit)
                 except BlockingIOError:
                     pass
+                except OSError:
+                    self._abort(channel, epoch)
+                    raise
                 else:
                     if len(self._pending) == self._stream_read_limit:
                         self._full_source_reads += 1
@@ -575,8 +611,12 @@ class SessionClient:
                     sent = app.send(self._delivery)
                 except BlockingIOError:
                     pass
+                except OSError:
+                    self._abort(channel, epoch)
+                    raise
                 else:
                     if not sent:
+                        self._abort(channel, epoch)
                         raise ConnectionError("application closed during delivery")
                     with self._lock:
                         self._delivery = self._delivery[sent:]
@@ -623,16 +663,21 @@ class SessionClient:
                 self._up = ack
                 self._delivery = data
                 self._delivery_peak = max(self._delivery_peak, len(data))
-                if data and pos + len(data) > self._downstream_seen_end:
+                new_downstream = bool(data) and pos + len(data) > self._downstream_seen_end
+                if new_downstream:
                     self._downstream_seen_end = pos + len(data)
                     self._downstream_progress_at = time.monotonic()
-            if self._adaptive and epoch == 1 and ack > previous_up:
+            if self._adaptive and epoch == 1 and (ack > previous_up or new_downstream):
                 self._sample(time.monotonic() - started)
             if operation == "F":
                 self._fin_confirmed = True
             if kind == "E" and not self._remote_eof:
                 self._remote_eof = True
-                app.shutdown(socket.SHUT_WR)
+                try:
+                    app.shutdown(socket.SHUT_WR)
+                except OSError:
+                    self._abort(channel, epoch)
+                    raise
                 self._event("origin_write_closed", epoch, downstream=self._down)
             if kind == "C":
                 self._event("exit_closed", epoch)
@@ -643,14 +688,17 @@ class SessionClient:
             if (self._pending and ack > previous_up) or (self._remote_eof and self._fin_confirmed):
                 delay = 0
             next_request = time.monotonic() + delay
-        # Context shutdown is an explicit abort, including an application that
-        # stopped reading forever. The peer can release its origin immediately.
+        self._abort(channel, epoch)
+        return True
+
+    def _abort(self, channel, epoch):
+        # A local socket error is terminal, even when both transports are
+        # healthy. Never replay partially delivered bytes on another path.
         try:
             send_msg(channel, "C", epoch, self._up, self._down)
             self._receive_reply(channel, epoch)
         except (OSError, ValueError):
             pass
-        return True
 
     def _receive_reply(self, channel, epoch):
         deadline = time.monotonic() + self._timeout
@@ -704,9 +752,13 @@ class SessionClient:
         soft_deadline = started + suspect
         if _readable(channel, max(0, soft_deadline - time.monotonic())):
             return
-        self._marker += 1
         with self._lock:
             prepared = self._control
+            # Timing out a status read consumes the warm connection. Keep it
+            # for RESUME if even its measured RTT cannot fit the probe.
+            if prepared is not None and self._auth_rtt + 0.01 >= _WARM_PROBE_MAX:
+                return
+        self._marker += 1
         confirm_deadline = None
         if prepared:
             # J already established support, so the two directional proofs can travel concurrently.
@@ -755,7 +807,7 @@ class SessionClient:
             self._queries += 1
             budget = _PROBE_BUDGET
             if challenge and self._control is not None:
-                budget = min(0.2, max(budget, 1.5 * self._auth_rtt + 0.01))
+                budget = min(_WARM_PROBE_MAX, max(budget, 1.5 * self._auth_rtt + 0.01))
         query_end = min(deadline, time.monotonic() + budget)
         trace["budget_ms"] = round(1000 * max(0, query_end - time.monotonic()), 3)
         try:

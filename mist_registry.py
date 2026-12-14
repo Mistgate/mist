@@ -20,6 +20,10 @@ class RegistryUnavailable(ValueError):
     pass
 
 
+class RegistryBusy(RegistryUnavailable):
+    """The snapshot is temporarily locked. Other failures must still fail closed."""
+
+
 def _check_name(name):
     if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}", name):
         raise ValueError("profile name must start with an ASCII letter or digit and contain "
@@ -47,6 +51,10 @@ def _connection(path, *, write=False):
             yield db
             db.commit()
     except sqlite3.Error as exc:
+        # Use the SQLite result, not a localized diagnostic. Include extended
+        # BUSY/LOCKED codes but never treat I/O or integrity errors as contention.
+        if not write and (getattr(exc, "sqlite_errorcode", 0) & 255) in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+            raise RegistryBusy("Mist registry is locked") from exc
         raise RegistryUnavailable(f"cannot access Mist registry: {exc}") from exc
 
 

@@ -1,0 +1,149 @@
+{
+  "denied_carrier_logins": [
+    [
+      "live",
+      "a"
+    ],
+    [
+      "live",
+      "b"
+    ],
+    [
+      "after_restart",
+      "a"
+    ],
+    [
+      "after_restart",
+      "b"
+    ]
+  ],
+  "profile_carriers": true,
+  "passed": true,
+  "finished_utc": "2026-12-14T23:14:51.919669+00:00",
+  "topology": "loopback, two profile clients with two Hysteria 2 forwards each, two Hysteria 2 servers, one origin",
+  "platform": "Linux",
+  "python": "3.14.10",
+  "curl_version": "curl 8.23.0 (x86_64-alpine-linux-musl) libcurl/8.23.0 OpenSSL/3.5.9 zlib/1.3.2 brotli/1.2.1 zstd/1.5.7 c-ares/1.34.9 libidn2/2.3.8 libpsl/0.21.5 nghttp2/1.70.0",
+  "hysteria_sha256": "8c7a68a906998b747a0db87586e364f995fbfddb95693ae6e2fdb68a6e920d3e",
+  "entry_points": "pyz",
+  "entry_point_sha256": {
+    "mist-init.pyz": "d8216de1728251510e88c3799cdfbc9f81b82e6537755e7a378ef0dad9a59b3c",
+    "mist-access.pyz": "a918a8e96a68b8d6f4d6d50ee1956e3a9fb39d2ed6faa8e49a15287f39fd372b",
+    "mist-client.pyz": "5ef9afc50c07a2fc94d606d0528a6602e22ee16b27e7f59b69a449204e0100c2",
+    "mist-exit.pyz": "f09f720a7ed726f9edcaf8a30fc0f6177364ca15e8de149399af70c04998772a"
+  },
+  "access_interface": {
+    "issue": {
+      "version": 1,
+      "operation": "issue",
+      "ok": true,
+      "name": "friend",
+      "status": "enabled"
+    },
+    "revoke": {
+      "version": 1,
+      "operation": "revoke",
+      "ok": true,
+      "name": "friend",
+      "status": "revoked"
+    },
+    "list_after_restart": {
+      "version": 1,
+      "operation": "list",
+      "ok": true,
+      "profiles": [
+        {
+          "name": "friend",
+          "status": "revoked"
+        },
+        {
+          "name": "owner",
+          "status": "enabled"
+        }
+      ]
+    }
+  },
+  "verified_bytes_per_active_curl_before_revocation": 262144,
+  "advertised_bytes_per_download": 2097152,
+  "friend_disconnect_ms_from_revoke_command_start": 401.5,
+  "friend_closed_before_origin_released_tail": true,
+  "friend_active": {
+    "path": "/friend.bin",
+    "curl_exit": 18,
+    "http_status": 200,
+    "curl_connections": 1,
+    "bytes": 262144,
+    "expected_sha256": "c3654c9c477de23fbb34bd28b079130dc27de4e462ed560a36a7cfbed70abb7e",
+    "received_sha256": "c3654c9c477de23fbb34bd28b079130dc27de4e462ed560a36a7cfbed70abb7e"
+  },
+  "friend_new": {
+    "path": "/friend-new",
+    "curl_exit": 56,
+    "http_status": 0,
+    "curl_connections": 1,
+    "bytes": 0,
+    "expected_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "received_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "owner_active": {
+    "path": "/owner.bin",
+    "curl_exit": 0,
+    "http_status": 200,
+    "curl_connections": 1,
+    "bytes": 2097152,
+    "expected_sha256": "58ea8ed1871d9b156ae8fe9c319d4036f67035df66c77969dc5e374cedf37f26",
+    "received_sha256": "58ea8ed1871d9b156ae8fe9c319d4036f67035df66c77969dc5e374cedf37f26"
+  },
+  "owner_new": {
+    "path": "/owner-new",
+    "curl_exit": 0,
+    "http_status": 200,
+    "curl_connections": 1,
+    "bytes": 39,
+    "expected_sha256": "5eb4a933c77cfb2822d0aa024fdc419d5a6ca9779be07a90342e090f5a3ea424",
+    "received_sha256": "5eb4a933c77cfb2822d0aa024fdc419d5a6ca9779be07a90342e090f5a3ea424"
+  },
+  "exit_restart": {
+    "shutdown": {
+      "method": "SIGTERM",
+      "returncode": 0
+    },
+    "owner_new": {
+      "path": "/owner-after-restart",
+      "curl_exit": 0,
+      "http_status": 200,
+      "curl_connections": 1,
+      "bytes": 39,
+      "expected_sha256": "5eb4a933c77cfb2822d0aa024fdc419d5a6ca9779be07a90342e090f5a3ea424",
+      "received_sha256": "5eb4a933c77cfb2822d0aa024fdc419d5a6ca9779be07a90342e090f5a3ea424"
+    },
+    "friend_new": {
+      "path": "/friend-after-restart",
+      "curl_exit": 56,
+      "http_status": 0,
+      "curl_connections": 1,
+      "bytes": 0,
+      "expected_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "received_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "origin_accepts": 4,
+  "origin_gets": [
+    {
+      "path": "/friend.bin",
+      "connection": 1
+    },
+    {
+      "path": "/owner.bin",
+      "connection": 2
+    },
+    {
+      "path": "/owner-new",
+      "connection": 3
+    },
+    {
+      "path": "/owner-after-restart",
+      "connection": 4
+    }
+  ]
+}
