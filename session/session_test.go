@@ -138,7 +138,12 @@ func checkCuts(t *testing.T, seed uint64) {
 	for i := range p {
 		p[i] = byte(i*31 + i/37)
 	}
+	// A faulty path breaks only at its first DATA write. A single exchange can end before the last of them is
+	// reached, so keep exchanging on the same stream until all twelve have broken and the healthy thirteenth carries it.
 	roundTrip(t, st, p)
+	for round := 0; c.Stats().Epoch < 13 && round < 64; round++ {
+		roundTrip(t, st, p)
+	}
 	if c.Stats().Epoch != 13 || hits.Load() != 1 {
 		t.Fatal(c.Stats(), hits.Load())
 	}
@@ -177,7 +182,8 @@ func TestIsolationLimitsAndRevoke(t *testing.T) {
 	}
 	defer slow.Close()
 	slow.SetWriteDeadline(time.Now().Add(80 * time.Millisecond))
-	if _, e = slow.Write(make([]byte, 8<<20)); !errors.Is(e, os.ErrDeadlineExceeded) {
+	// More than the loopback socket buffers on both legs of the echo can absorb (Linux autotunes them to several MiB each).
+	if _, e = slow.Write(make([]byte, 64<<20)); !errors.Is(e, os.ErrDeadlineExceeded) {
 		t.Fatal(e)
 	}
 	if b := client.Stats().Buffered; b > 2*Window {
