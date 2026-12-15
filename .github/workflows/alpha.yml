@@ -36,9 +36,11 @@ jobs:
           go test -parallel 2 -fuzz FuzzRead -fuzztime 15s ./frame
 
       - name: Run unit tests
+        working-directory: alpha
         run: python3 -m unittest discover -s tests -v
 
       - name: Build and compare the distribution
+        working-directory: alpha
         run: |
           ci="$RUNNER_TEMP/mist-alpha-ci"
           mkdir -p "$ci/artifacts" "$ci/kit"
