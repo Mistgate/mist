@@ -1,4 +1,4 @@
-name: Validate Mist alpha
+name: Validate Mist v1 and alpha
 
 # A push includes both branch updates and release tags.
 on: [pull_request, push]
@@ -24,19 +24,29 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Verify the session engine and independent peer
+        env:
+          GOTOOLCHAIN: go1.27.5
+          MIST_CUT_MATRIX: '1'
+        run: |
+          go version
+          go vet ./...
+          MIST_CUT_MATRIX=0 go test -race -count=1 ./...
+          go test -timeout 8m -count=1 -run '^TestCutMatrix$' ./session
+          go test -parallel 2 -fuzz FuzzRead -fuzztime 15s ./frame
+
       - name: Run unit tests
+        working-directory: alpha
         run: python3 -m unittest discover -s tests -v
 
       - name: Build and compare the distribution
+        working-directory: alpha
         run: |
           ci="$RUNNER_TEMP/mist-alpha-ci"
           mkdir -p "$ci/artifacts" "$ci/kit"
           python3 build_alpha.py --output "$ci/first"
           python3 build_alpha.py --output "$ci/second"
           cmp "$ci/first/mist-alpha.zip" "$ci/second/mist-alpha.zip"
-          if git ls-files --error-unmatch -- mist-alpha.zip > /dev/null 2>&1; then
-            cmp mist-alpha.zip "$ci/first/mist-alpha.zip"
-          fi
           cp "$ci/first/mist-alpha.zip" "$ci/artifacts/"
           python3 -m zipfile -e "$ci/artifacts/mist-alpha.zip" "$ci/kit"
 

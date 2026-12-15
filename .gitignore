@@ -1,4 +1,7 @@
 .tools/
 __pycache__/
-/profiles/
+/alpha/profiles/
+/alpha/dist/
 /dist/
+/go.work
+/go.work.sum
