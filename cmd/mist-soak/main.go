@@ -20,9 +20,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"git.mistgate.app/mistgate/mist"
-	"git.mistgate.app/mistgate/mist/pipe"
-	"git.mistgate.app/mistgate/mist/session"
+	"github.com/mistgate/mist"
+	"github.com/mistgate/mist/pipe"
+	"github.com/mistgate/mist/session"
 )
 
 const (

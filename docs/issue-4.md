@@ -1,6 +1,6 @@
 # Mist #4. Результаты локальной проверки
 
-15 декабря 2026 года. Основа Mist — `7037dbb`. [Ревью от 1 декабря](https://git.mistgate.app/mistgate/mist/issues/4#issuecomment-495) и [план от 6 декабря](https://git.mistgate.app/mistgate/mist/issues/4#issuecomment-498). Статус — экспериментальная реализация для ревью. Задача в Forgejo остаётся открытой.
+15 декабря 2026 года. Основа Mist — `7037dbb`. [Ревью от 1 декабря](https://github.com/mistgate/mist/issues/4#issuecomment-495) и [план от 6 декабря](https://github.com/mistgate/mist/issues/4#issuecomment-498). Статус — экспериментальная реализация для ревью. Задача в Forgejo остаётся открытой.
 
 ## Решения для обсуждения
 

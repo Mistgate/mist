@@ -16,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	"git.mistgate.app/mistgate/mist/frame"
-	"git.mistgate.app/mistgate/mist/session"
+	"github.com/mistgate/mist/frame"
+	"github.com/mistgate/mist/session"
 )
 
 // The same corpus is read independently by the standard-library Python peer.

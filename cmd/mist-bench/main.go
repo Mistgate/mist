@@ -8,7 +8,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
-	"git.mistgate.app/mistgate/mist/session"
+	"github.com/mistgate/mist/session"
 	"io"
 	"net"
 	"os"

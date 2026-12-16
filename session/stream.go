@@ -6,7 +6,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"git.mistgate.app/mistgate/mist/frame"
+	"github.com/mistgate/mist/frame"
 	"io"
 	"net"
 	"os"

@@ -2,7 +2,7 @@ package session
 
 import (
 	"context"
-	"git.mistgate.app/mistgate/mist/frame"
+	"github.com/mistgate/mist/frame"
 	"io"
 	"net"
 	"sync"

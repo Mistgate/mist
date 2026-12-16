@@ -5,7 +5,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
-	"git.mistgate.app/mistgate/mist/frame"
+	"github.com/mistgate/mist/frame"
 	"io"
 	"math"
 	"net"
