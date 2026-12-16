@@ -1,4 +1,4 @@
-module git.mistgate.app/mistgate/mist
+module github.com/mistgate/mist
 
 go 1.27.0
 

@@ -3,7 +3,7 @@ package session
 import (
 	"bytes"
 	"context"
-	"git.mistgate.app/mistgate/mist/frame"
+	"github.com/mistgate/mist/frame"
 	"io"
 	"net"
 	"slices"
