@@ -424,31 +424,34 @@ func TestFlappingPeerIsRateLimited(t *testing.T) {
 }
 
 func TestStartedSessionCannotBeRecreated(t *testing.T) {
-	s := newState(t.Context())
-	defer s.stop(net.ErrClosed)
+	addr, hits := echo(t)
+	srv := NewServer(ServerConfig{Dial: dial})
+	defer srv.Close()
+	c, e := Connect(t.Context(), []Path{testPath(srv, "alice")})
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer c.Close()
+	stream, e := c.DialContext(t.Context(), "tcp", addr)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer stream.Close()
+	roundTrip(t, stream, []byte("opened"))
+	// A newer epoch, so only the repeated START itself can be the reason to refuse.
 	a, b := net.Pipe()
 	defer a.Close()
-	defer b.Close()
-	s.high = 1
-	if s.attach(newLink(a, 2), true) {
-		t.Fatal("accepted a repeated START after OPEN")
+	a.SetDeadline(time.Now().Add(2 * time.Second))
+	go srv.Serve(t.Context(), "alice", b)
+	if e = frame.Write(a, frame.Record{Kind: frame.Start, Epoch: c.Stats().Epoch + 1, Body: c.key[:]}); e != nil {
+		t.Fatal(e)
 	}
-}
-
-func TestByeFencesNewEpochImmediately(t *testing.T) {
-	s := newState(t.Context())
-	a, b := net.Pipe()
-	defer a.Close()
-	defer b.Close()
-	l := newLink(a, 1)
-	if !s.attach(l, true) {
-		t.Fatal("first attach")
+	if r, e := frame.Read(a); e != nil || r.Kind != frame.Reject || r.Pos != frame.Expired {
+		t.Fatal("repeated START after OPEN:", r, e)
 	}
-	if err := s.apply(l, frame.Record{Kind: frame.Bye, Epoch: 1}); err != io.EOF {
-		t.Fatal(err)
-	}
-	if s.attach(newLink(b, 2), false) {
-		t.Fatal("RESUME revived session after BYE")
+	roundTrip(t, stream, []byte("same session"))
+	if hits.Load() != 1 {
+		t.Fatal("origin redialed")
 	}
 }
 

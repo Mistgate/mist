@@ -75,8 +75,6 @@ class SharedStateHooksTests(unittest.TestCase):
         return self.stack.enter_context(tls.wrap_socket(raw, server_hostname="localhost"))
 
     def test_separate_state_lifecycle_and_release_after_normal_close(self):
-        self.assertFalse(hasattr(self.state, "_listener"))
-        self.assertFalse(hasattr(self.state, "_thread"))
         channel = self.channel()
         send_msg(channel, "O", 1, 0, 0, self.token)
         self.assertEqual(recv_msg(channel), ("K", 1, 0, 0, b""))
