@@ -68,7 +68,7 @@ func TestSettingsNegotiation(t *testing.T) {
 				w.Header().Set("Content-Type", mediaType)
 				setHeaders(w.Header())
 				w.(http.Flusher).Flush()
-				if _, ok := authenticate(r.Body, authorize); !ok {
+				if _, err := legacyAuthenticator(authorize, nil).authenticate(r.Context(), r.Body); err != nil {
 					t.Error("invalid credentials")
 					return
 				}

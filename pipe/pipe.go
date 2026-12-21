@@ -213,9 +213,11 @@ func Handler(authorize func(string) (string, bool), serve func(context.Context, 
 }
 
 // HandlerWithDevices accepts a public key lookup by stable device ID. The
-// verified ID becomes the principal passed to serve. For a device-only route
-// pass nil as authorize. On a mixed route, enable legacy credentials only
-// for principals that are still permitted to use them. The constraints on
+// lookup must only accept an exact match to the stored ID. A successful
+// lookup uses the signed ID as principal. To have the handler enforce exact
+// matching and distinguish outages from denials, use HandlerWithAuth.
+// For device-only routes pass nil as authorize. On mixed routes, enable
+// legacy credentials only for permitted principals. The constraints on
 // concurrency and TLS termination described by Handler apply here as well.
 func HandlerWithDevices(authorize func(string) (string, bool), lookup func(string) (ed25519.PublicKey, bool), serve func(context.Context, string, io.ReadWriteCloser)) http.Handler {
 	return (*Admission)(nil).HandlerWithDevices(authorize, lookup, serve)
@@ -224,6 +226,18 @@ func HandlerWithDevices(authorize func(string) (string, bool), lookup func(strin
 // HandlerWithDevices shares this admission budget across all matching
 // requests. The slot is released before serve takes over the live stream.
 func (a *Admission) HandlerWithDevices(authorize func(string) (string, bool), lookup func(string) (ed25519.PublicKey, bool), serve func(context.Context, string, io.ReadWriteCloser)) http.Handler {
+	return a.HandlerWithAuth(legacyAuthenticator(authorize, lookup), serve)
+}
+
+// HandlerWithAuth serves Mist paths with context-aware credential checks.
+// As for Handler, the endpoint must terminate TLS itself. For a shared
+// admission limit use (*Admission).HandlerWithAuth.
+func HandlerWithAuth(auth Authenticator, serve func(context.Context, string, io.ReadWriteCloser)) http.Handler {
+	return (*Admission)(nil).HandlerWithAuth(auth, serve)
+}
+
+// HandlerWithAuth holds one admission slot until authentication completes.
+func (a *Admission) HandlerWithAuth(auth Authenticator, serve func(context.Context, string, io.ReadWriteCloser)) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		if serve == nil || req.ProtoMajor != 2 || !secure(req.TLS) ||
 			req.Method != http.MethodPost || req.Header.Get("Content-Type") != mediaType ||
@@ -233,7 +247,7 @@ func (a *Admission) HandlerWithDevices(authorize func(string) (string, bool), lo
 		}
 		// Only the absence of an auth field selects the legacy parser.
 		device := len(req.Header.Values(authHeader)) != 0
-		if !device && authorize == nil || device && (lookup == nil || !hasToken(req.Header, authHeader, deviceAuth)) {
+		if !device && auth.Authorize == nil || device && (auth.Lookup == nil || !hasToken(req.Header, authHeader, deviceAuth)) {
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
@@ -281,16 +295,24 @@ func (a *Admission) HandlerWithDevices(authorize func(string) (string, bool), lo
 		if ctrl.Flush() != nil {
 			return
 		}
+		authCtx, cancelAuth := context.WithDeadline(req.Context(), end)
 		var principal string
-		var ok bool
+		var authErr error
 		ack := reply[:]
 		if device {
-			principal, ok = authenticateDevice(req, reply[1:], lookup)
+			principal, authErr = auth.authenticateDevice(req.WithContext(authCtx), reply[1:])
 			ack = reply[:1]
 		} else {
-			principal, ok = authenticate(req.Body, authorize)
+			principal, authErr = auth.authenticate(authCtx, req.Body)
 		}
-		if !ok {
+		stopped := authCtx.Err() != nil
+		cancelAuth()
+		// The HTTP status and (for devices) the challenge are already on
+		// the wire. EOF before the verdict is retryable even on v1 peers.
+		if stopped || (authErr != nil && !errors.Is(authErr, ErrUnauthorized)) {
+			return
+		}
+		if authErr != nil || principal == "" {
 			w.Write([]byte{0})
 			ctrl.Flush()
 			return
@@ -318,23 +340,6 @@ func (a *Admission) HandlerWithDevices(authorize func(string) (string, bool), lo
 		}
 		serve(ctx, principal, s)
 	})
-}
-
-func authenticate(body io.Reader, authorize func(string) (string, bool)) (string, bool) {
-	var size [2]byte
-	if _, err := io.ReadFull(body, size[:]); err != nil {
-		return "", false
-	}
-	n := binary.BigEndian.Uint16(size[:])
-	if n == 0 || n > credentialLimit {
-		return "", false
-	}
-	key := make([]byte, n)
-	if _, err := io.ReadFull(body, key); err != nil {
-		return "", false
-	}
-	id, ok := authorize(string(key))
-	return id, ok && id != ""
 }
 
 // ChannelBinding returns a fresh copy of the TLS exporter for this stream.

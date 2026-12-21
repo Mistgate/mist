@@ -1,7 +1,7 @@
 # Mist v1 HTTPS pipe
 
 Each path uses one full-duplex HTTP/2 stream protected by TLS 1.3. The application
-mounts `pipe.Handler` or `pipe.HandlerWithDevices` at a dedicated URL. Both peers need end-to-end TLS.
+mounts a Mist handler at a dedicated URL. Both peers need end-to-end TLS.
 Terminate TLS at the server that authenticates the device and owns the session.
 Use a distinct address or connection pool for each path that must survive a
 failure of the other path's TCP connection.
@@ -32,6 +32,34 @@ Keep the binding private. Each call returns a copy, or nil for a legacy path.
   public key by device ID and passes the verified ID to `serve`. A nil
   `authorize` disables bearer authentication. During migration, only return
   bearer principals for devices still permitted to use that method.
+  The legacy lookup must accept **only a byte-for-byte match** to a stored ID.
+  It returns only a key, so the handler cannot check for aliases.
+
+## Registry and policy failures
+
+For a fallible registry use `gate.HandlerWithAuth(auth, exit.Serve)`, where
+`gate` is a shared `*pipe.Admission` and `auth` is a `pipe.Authenticator`.
+Leave either callback nil to disable that method.
+
+| Callback | Success | Unknown or revoked |
+| --- | --- | --- |
+| `Authorize(ctx, credential)` | Canonical principal and nil | `pipe.ErrUnauthorized` |
+| `Lookup(ctx, id)` | Stored `pipe.DeviceRecord{ID, PublicKey}` and nil | `pipe.ErrUnauthorized` |
+| `session.ServerConfig.CheckAccess(ctx, principal)` | nil | `session.ErrRefused` |
+
+Return the ID **from the stored record**. The device handler compares it with
+the signed ID byte for byte before passing it to the session. Case folding,
+trimming and alias expansion cannot establish identity. An empty ID with a nil
+error is a denial. Map missing records to the appropriate sentinel above.
+Wrapped sentinels work. A legacy false result remains a denial.
+
+For any other error the server ends the path without an authentication
+verdict or, for session policy, without WELCOME or REJECT. This grants no
+access. Session clients can retry within their existing budget. Neither
+the database error nor its text goes on the wire. `CheckAccess` runs before
+and after claiming ownership. If configured, `Allow` must also pass.
+Use bounded calls that honor the supplied context. The two policy checks
+share the session's five-second opening budget with the first frame and reply.
 
 The [session specification](../MIST-V1.md#подпись-устройства-и-защищённый-resume)
 defines the exact messages. The server must terminate TLS itself. A TLS
@@ -69,8 +97,8 @@ terminating intermediary cannot forward a matching per-connection exporter.
    replay of a stolen bearer token.
 
 The client budgets ten seconds for connection and authentication. The server
-budgets ten seconds for handshake I/O once the request is received. The
-authorization callback must be fast and bounded. A stream ends when either
+allows five seconds in total for authentication I/O and registry calls
+once the request is received. A stream ends when either
 side closes it, the request context is canceled, or the handler returns.
 Closing interrupts pending I/O. Handle application half-close in session
 frames. HTTP shutdown cannot preserve an unfinished session on its own.
@@ -87,7 +115,7 @@ application queue. HTTP transport flow-control buffers still consume memory.
 ## Admission
 
 For a public endpoint, share one `pipe.NewAdmission(pipe.AdmissionConfig{})`
-across requests and use its `HandlerWithDevices` method. Pass a nil lookup
+across requests and use its `HandlerWithAuth` or `HandlerWithDevices` method. Pass a nil lookup
 for bearer-only endpoints. The package-level handlers remain available to
 callers with their own admission policy. Use a digest lookup such as
 `sha256.Sum256` over the high-entropy bearer, or `subtle.ConstantTimeCompare`

@@ -79,6 +79,8 @@ The application calls `mist.NewClient` with HTTPS addresses, a credential and an
 
 Use an `*http.Transport` or the Go default. Mist clones the settings into a private pool on every path opening. Other `RoundTripper` types return an error matching `errors.ErrUnsupported`. To use a custom transport, provide independent `session.Path.Open` callbacks to `session.Connect`.
 
+On the exit, match the signed device ID **byte for byte** against the stored ID. A legacy `HandlerWithDevices` lookup must enforce this itself. Use [`HandlerWithAuth`](pipe/README.md#registry-and-policy-failures) to check the stored ID in Mist and distinguish a registry outage from a revocation.
+
 ```go
 c, err := mist.NewClient(ctx, []string{"https://exit.example.com:8443/mist/v1", "https://relay.example.com:8443/mist/v1"}, credential, httpClient)
 if err != nil {

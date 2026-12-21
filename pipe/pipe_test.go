@@ -163,7 +163,7 @@ func TestInvalidCredential(t *testing.T) {
 		t.Fatalf("invalid lengths reached callback: %d", calls.Load())
 	}
 	for _, header := range []string{"\x00\x00", "\x10\x01", "\x00\x04sh", "\x00"} {
-		if _, ok := authenticate(strings.NewReader(header), func(string) (string, bool) { t.Error("malformed length"); return "ok", true }); ok {
+		if _, err := legacyAuthenticator(func(string) (string, bool) { t.Error("malformed length"); return "ok", true }, nil).authenticate(t.Context(), strings.NewReader(header)); err == nil {
 			t.Fatal("malformed credential accepted")
 		}
 	}
@@ -226,7 +226,7 @@ func TestMalformedServerAck(t *testing.T) {
 		srv, ctx := endpoint(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", mediaType)
 			w.(http.Flusher).Flush()
-			if _, ok := authenticate(r.Body, authorize); !ok {
+			if _, err := legacyAuthenticator(authorize, nil).authenticate(r.Context(), r.Body); err != nil {
 				t.Error("missing valid credential")
 				return
 			}
@@ -245,7 +245,7 @@ func TestCancelWhileAwaitingAuthentication(t *testing.T) {
 		defer close(exited)
 		w.Header().Set("Content-Type", mediaType)
 		w.(http.Flusher).Flush()
-		if _, ok := authenticate(r.Body, authorize); !ok {
+		if _, err := legacyAuthenticator(authorize, nil).authenticate(r.Context(), r.Body); err != nil {
 			t.Error("missing valid credential")
 			return
 		}

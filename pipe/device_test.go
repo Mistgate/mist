@@ -124,8 +124,8 @@ func TestDeviceExporterAndReplay(t *testing.T) {
 			verify := func(data, challenge []byte) bool {
 				q := r.Clone(r.Context())
 				q.Body = io.NopCloser(bytes.NewReader(data))
-				_, ok := authenticateDevice(q, challenge, lookup)
-				return ok
+				_, err := legacyAuthenticator(nil, lookup).authenticateDevice(q, challenge)
+				return err == nil
 			}
 			modified := bytes.Clone(wire)
 			modified[2] ^= 1
@@ -189,10 +189,10 @@ func TestDeviceNoFallback(t *testing.T) {
 func TestDeviceRequestBounds(t *testing.T) {
 	for _, wire := range []string{"\x00", "\x00\x00", "\x10\x01", "\x00\x02x", "\x00\x01x" + strings.Repeat("s", 63)} {
 		req := &http.Request{Body: io.NopCloser(strings.NewReader(wire))}
-		if _, ok := authenticateDevice(req, nil, func(string) (ed25519.PublicKey, bool) {
+		if _, err := legacyAuthenticator(nil, func(string) (ed25519.PublicKey, bool) {
 			t.Error("malformed response reached key lookup")
 			return nil, false
-		}); ok {
+		}).authenticateDevice(req, nil); err == nil {
 			t.Fatal("accepted malformed proof")
 		}
 	}
