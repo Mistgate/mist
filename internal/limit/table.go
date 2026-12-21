@@ -29,6 +29,14 @@ func New[K comparable](rate, burst, capacity int) *Table[K] {
 }
 
 func (t *Table[K]) Allow(key K) bool {
+	return t.AllowN(key, 1)
+}
+
+// AllowN charges a bounded batch atomically. A denied batch spends no tokens.
+func (t *Table[K]) AllowN(key K, n int) bool {
+	if n <= 0 || float64(n) > t.burst {
+		return false
+	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	now := time.Now()
@@ -54,9 +62,9 @@ func (t *Table[K]) Allow(key K) bool {
 	b := el.Value.(*bucket[K])
 	b.tokens = min(t.burst, b.tokens+now.Sub(b.updated).Seconds()*t.rate)
 	b.updated = now
-	if b.tokens < 1 {
+	if b.tokens < float64(n) {
 		return false
 	}
-	b.tokens--
+	b.tokens -= float64(n)
 	return true
 }

@@ -1,6 +1,8 @@
 package session
 
 import (
+	"bytes"
+
 	"github.com/mistgate/mist/frame"
 	"github.com/mistgate/mist/internal/limit"
 )
@@ -9,7 +11,7 @@ import (
 // reconnect on one Server. Nonpositive values use bounded defaults.
 type Limits struct {
 	DialRate, DialBurst       int // new origin connections per second and burst (20, 128)
-	ControlRate, ControlBurst int // control records per second and burst (200, 2048)
+	ControlRate, ControlBurst int // control tokens per second and burst (200, 2048)
 	// Group maps a device to its account. Called outside locks before
 	// admission. If nil, each device is its own group. Empty denies access.
 	Group    func(principal string) string
@@ -90,6 +92,72 @@ func (s *Server) retain(group string) bool {
 	}
 	c := s.cfg.Limits
 	return total < c.MaxDetached && account < c.DetachedPerGroup
+}
+
+// Only an accepted RESUME can reannounce previously known streams. One
+// token covers at most four streams with one identical OPEN, one repeated
+// nonzero ACK and one repeated FIN each. No credit for new streams, new
+// destinations, tiny WINDOW updates or another copy in the same epoch.
+const replayGroup = 4
+
+type replayMask uint8
+
+const (
+	replayOpen replayMask = 1 << iota
+	replayAck
+	replayFin
+)
+
+func (st *Stream) prepareReplay() {
+	st.replay = replayOpen
+	if st.base != 0 {
+		st.replay |= replayAck
+	}
+	if st.remoteFin {
+		st.replay |= replayFin
+	}
+}
+
+func (st *Stream) takeReplay(r frame.Record) bool {
+	switch r.Kind {
+	case frame.Open:
+		if st.replay&replayOpen != 0 {
+			st.replay &^= replayOpen
+			return bytes.Equal(st.spec, r.Body)
+		}
+	case frame.Ack:
+		if st.replay&replayAck != 0 {
+			// A progressing ACK also ends eligibility. Its new position
+			// must never become a discounted duplicate on this path.
+			st.replay &^= replayAck
+			return st.base == r.Pos
+		}
+	case frame.Fin:
+		if st.replay&replayFin != 0 {
+			st.replay &^= replayFin
+			return st.received == r.Pos
+		}
+	}
+	return false
+}
+
+func (s *state) allowControl(l *link, r frame.Record, st *Stream) bool {
+	if st != nil && st.err == nil && st.replay != 0 && st.takeReplay(r) {
+		if l.replayCost == 0 {
+			return true
+		}
+		// Pay once, on the first actual replay, from the same bucket
+		// shared across every session and path for this device. An
+		// explicitly smaller burst keeps ordinary per-frame accounting.
+		if l.replayCost <= s.exit.cfg.Limits.ControlBurst {
+			if !s.exit.controls.AllowN(s.owner, l.replayCost) {
+				return false
+			}
+			l.replayCost = 0
+			return true
+		}
+	}
+	return !controlWork(r, st) || s.exit.controls.Allow(s.owner)
 }
 
 // Account for control work that can be driven independently of payload.

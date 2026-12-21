@@ -36,6 +36,7 @@ type link struct {
 	probe        uint64
 	sent         time.Time
 	closeThrough uint32
+	replayCost   int
 	pending      []frame.Record
 }
 
@@ -141,7 +142,12 @@ func (s *state) attachLocked(l *link, first bool) bool {
 	s.protected, s.device, s.confirmed = l.binding != nil, l.device, false
 	s.epoch = l.epoch
 	s.lastPath = l.path
+	replaying := !first && s.exit != nil
 	for _, st := range s.streams {
+		if replaying && st.err == nil {
+			st.prepareReplay()
+			l.replayCost++
+		}
 		st.cursor = st.base
 		st.flow.resetPath()
 		st.openSent = false
@@ -152,6 +158,7 @@ func (s *state) attachLocked(l *link, first bool) bool {
 		st.out = nil
 		st.in = nil
 	}
+	l.replayCost = (l.replayCost + replayGroup - 1) / replayGroup
 	if old != nil {
 		// Retire without holding the server registry lock over transport I/O.
 		go old.Close()
@@ -319,7 +326,7 @@ func (s *state) apply(l *link, r frame.Record) error {
 		return frame.ErrFrame
 	}
 	st := s.streams[r.ID]
-	if s.exit != nil && controlWork(r, st) && !s.exit.controls.Allow(s.owner) {
+	if s.exit != nil && !s.allowControl(l, r, st) {
 		// Drop this path. Its owner keeps the same budget after RESUME.
 		return ErrCapacity
 	}

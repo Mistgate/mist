@@ -64,6 +64,7 @@ type Stream struct {
 	changed                                           chan struct{}
 	readBy, writeBy                                   time.Time
 	opened, openSent                                  bool
+	replay                                            replayMask
 	err                                               error
 	reset                                             uint64
 	resetSent                                         bool
