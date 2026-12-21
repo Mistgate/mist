@@ -15,7 +15,9 @@ func TestIndependentAccountsAndSmallFileCut(t *testing.T) {
 		t.Fatalf("unexpected soak result: %+v", r)
 	}
 	for _, tr := range r.Transfers {
-		if tr.Error != "" || tr.MidpointTo256KiBMS <= 0 || tr.Bytes != r.BytesPerFile || tr.SHA256 != r.ExpectedSHA256[tr.Device] {
+		// Without a cut 256 KiB from a loopback buffer can read within one tick of
+		// the Windows monotonic clock, so only a cut must take measurable time.
+		if tr.Error != "" || tr.MidpointTo256KiBMS < 0 || tr.Cut && tr.MidpointTo256KiBMS == 0 || tr.Bytes != r.BytesPerFile || tr.SHA256 != r.ExpectedSHA256[tr.Device] {
 			t.Fatalf("bad transfer: %+v", tr)
 		}
 	}
