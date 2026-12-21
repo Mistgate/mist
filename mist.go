@@ -22,6 +22,7 @@ import (
 // The default is six starts per (server name, peer IP) in five seconds.
 // For custom TLS dialers the peer is known only by the requested hostname.
 // A nil client or transport uses the corresponding net/http default.
+// hc.Timeout is ignored: a path is one request that lives as long as the session.
 // For other RoundTrippers, supply independent session.Path openers to
 // session.Connect instead of sharing an opaque connection pool.
 func NewClient(ctx context.Context, urls []string, credential string, hc *http.Client) (*session.Client, error) {
@@ -64,7 +65,6 @@ func newClient(ctx context.Context, urls []string, hc *http.Client, opts session
 	if !ok || template == nil {
 		return nil, fmt.Errorf("mist: cannot isolate connection pools for %T: %w", rt, errors.ErrUnsupported)
 	}
-	timeout := hc.Timeout
 	budget := newHandshakeBudget(opts)
 	var paths []session.Path
 	for _, raw := range urls {
@@ -75,7 +75,7 @@ func newClient(ctx context.Context, urls []string, hc *http.Client, opts session
 		paths = append(paths, session.Path{Name: u.Host, Open: func(c context.Context) (io.ReadWriteCloser, error) {
 			tr := pathTransport(template)
 			budget.install(c, tr, u.Hostname())
-			channel, err := open(c, &http.Client{Transport: tr, Timeout: timeout}, raw)
+			channel, err := open(c, &http.Client{Transport: tr}, raw)
 			if err == nil {
 				// The path context spans the session handshake and the live link.
 				context.AfterFunc(c, tr.CloseIdleConnections)

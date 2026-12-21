@@ -181,3 +181,44 @@ func checkH2(t *testing.T, parts int, pace time.Duration) {
 		t.Fatal("kick failed")
 	}
 }
+
+// http.Client.Timeout bounds a whole request. The path request carries the
+// session, so a short timeout must not cut a live session.
+func TestClientTimeoutDoesNotCutPath(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	svc := session.NewServer(session.ServerConfig{Dial: func(context.Context, string, string, string) (net.Conn, error) {
+		a, b := net.Pipe()
+		go func() { defer b.Close(); io.Copy(b, b) }()
+		return a, nil
+	}})
+	defer svc.Close()
+	server := httptest.NewUnstartedServer(pipe.Handler(func(key string) (string, bool) { return "device", key == "k" }, svc.Serve))
+	server.EnableHTTP2 = true
+	server.StartTLS()
+	defer server.Close()
+	roots := x509.NewCertPool()
+	roots.AddCert(server.Certificate())
+	hc := &http.Client{Timeout: 300 * time.Millisecond, Transport: &http.Transport{TLSClientConfig: &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS13}, ForceAttemptHTTP2: true}}
+	c, err := NewClient(ctx, []string{server.URL + "/mist/v1"}, "k", hc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	time.Sleep(time.Second)
+	stream, err := c.DialContext(ctx, "tcp", "example.test:80")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stream.Close()
+	got := make([]byte, 4)
+	if _, err := stream.Write([]byte("ping")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.ReadFull(stream, got); err != nil || string(got) != "ping" {
+		t.Fatal(got, err)
+	}
+	if st := c.Stats(); st.Epoch != 1 {
+		t.Fatalf("path was cut: %+v", st)
+	}
+}

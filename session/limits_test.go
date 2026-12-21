@@ -173,3 +173,38 @@ func TestSessionGroupReservationAndDetachedCap(t *testing.T) {
 		}
 	})
 }
+
+// Credit that grows by a byte at a time is control work, not progress.
+func TestTinyWindowStepsSpendControlBudget(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := NewServer(ServerConfig{Dial: dial, Limits: Limits{ControlRate: 1, ControlBurst: 2}})
+		defer srv.Close()
+		grants := func(owner string, step uint64, n int) error {
+			s := newState(t.Context())
+			defer s.cancel()
+			s.exit, s.owner = srv, owner
+			l := newLink(nil, 1)
+			l.params, l.window = localSettings(16, true, true), true
+			if !s.attach(l, true) {
+				t.Fatal("attach")
+			}
+			st := s.create(1, "tcp", "example.test:80", nil)
+			st.opened, st.openSent = true, true
+			if step == 0 {
+				step = uint64(s.params.base() / 4)
+			}
+			for i := 1; i <= n; i++ {
+				if err := s.apply(l, frame.Record{Kind: frame.Window, ID: 1, Epoch: 1, Pos: uint64(i) * step}); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+		if err := grants("tiny", 1, 3); !errors.Is(err, ErrCapacity) {
+			t.Fatalf("tiny steps were free: %v", err)
+		}
+		if err := grants("honest", 0, 5); err != nil {
+			t.Fatalf("real grants throttled: %v", err)
+		}
+	})
+}
