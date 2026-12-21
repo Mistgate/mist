@@ -1,0 +1,127 @@
+name: Check Mist release candidate
+
+on:
+  pull_request:
+  push:
+    branches: [main, 'release/**']
+    tags: ['v*-rc.*']
+  workflow_dispatch:
+    inputs:
+      endurance:
+        description: Run the two-hour loopback recovery test
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  GOTOOLCHAIN: go1.27.5
+  GOWORK: 'off'
+  MIST_BASE: ea8ae664e489e7b9087b64cbd122e982b6a864eb
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - name: Check release tools
+        run: |
+          python -B -m unittest discover -s tools -p 'test_*.py'
+          python -B tools/field_report.py --self-test
+      - name: Verify the library and legacy combinations
+        run: |
+          set -euo pipefail
+          go version
+          go vet ./...
+          go test -count=1 -timeout=8m ./...
+          mkdir -p "$RUNNER_TEMP/legacy"
+          git archive "$MIST_BASE" | (cd "$RUNNER_TEMP/legacy" && tar -xf -)
+          MIST_V1_DIR="$RUNNER_TEMP/legacy" go test -count=1 -timeout=3m -v -run '^TestV1ReleaseInterop$' .
+      - name: Verify recovery, expiry and resource cleanup
+        env:
+          MIST_RC_OUTAGE: '1'
+          MIST_F0_FREEZE: '1'
+          MIST_ENDURANCE: 30s
+        run: go test -count=1 -timeout=5m -v -run '^Test(RCSharedOutage|RCEndurance|F0Freeze)$' .
+      - name: Run diagnostic examples on loopback
+        run: |
+          go run ./cmd/mist-bench -h2 -device -rtt 100 -rounds 1 -kib 1024
+          go run ./cmd/mist-soak -idle 8 -active 2 -mib 1 -hold 1s
+      - name: Check the Windows exit worker
+        if: runner.os == 'Windows'
+        run: go run ./cmd/mist-memory -devices 8 -active 2 -streams 2 -rounds 1
+      - name: Fuzz stream and settings codecs
+        if: runner.os == 'Linux'
+        run: |
+          go test -parallel=2 -run '^$' -fuzz '^FuzzStreamCodec$' -fuzztime=15s ./frame
+          go test -parallel=2 -run '^$' -fuzz '^FuzzSettings$' -fuzztime=15s ./session
+
+  build:
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - name: Compare archives and verify hashes
+        shell: bash
+        run: |
+          set -euo pipefail
+          go version
+          args=()
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            args+=(--tag "$GITHUB_REF_NAME")
+          fi
+          python tools/build_rc.py --output dist/rc --verify-rebuild "${args[@]}"
+          cd dist/rc
+          sha256sum --strict -c SHA256SUMS
+          unzip -q mist-*-tools-linux-amd64.zip -d "$RUNNER_TEMP/rc-tools"
+          "$RUNNER_TEMP/rc-tools/bin/mist-bench" -h2 -device -rtt 100 -rounds 1 -kib 1024
+          "$RUNNER_TEMP/rc-tools/bin/mist-soak" -idle 8 -active 2 -mib 1 -hold 1s
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: mist-rc-${{ github.sha }}
+          path: dist/rc/
+          if-no-files-found: error
+          compression-level: 0
+
+  endurance:
+    if: github.event_name == 'workflow_dispatch' && inputs.endurance
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          persist-credentials: false
+      - name: Keep one stream alive across two hours of faults
+        env:
+          MIST_ENDURANCE: 2h
+        shell: bash
+        run: |
+          set -euo pipefail
+          go test -timeout=130m -count=1 -v -run '^TestRCEndurance$' . | tee endurance.log
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: mist-endurance-${{ github.sha }}
+          path: endurance.log
+          if-no-files-found: error

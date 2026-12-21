@@ -9,10 +9,12 @@
   <a href="https://github.com/Mistgate/mist/actions/workflows/alpha.yml"><img alt="Validate" src="https://github.com/Mistgate/mist/actions/workflows/alpha.yml/badge.svg"></a>
   <a href="LICENSE"><img alt="许可证：AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-blue"></a>
   <img alt="Go 1.27" src="https://img.shields.io/badge/go-1.27-00ADD8">
-  <img alt="状态：实验" src="https://img.shields.io/badge/status-experiment-orange">
+  <img alt="候选版本" src="https://img.shields.io/badge/status-RC1-orange">
 </p>
 
 <p align="center"><a href="README.md">English</a> · <a href="README.ru.md">Русский</a> · <b>中文</b></p>
+
+**v1.0.0-rc.1** · [变更与本地测试结果](docs/rc1.md) · [诊断工具](docs/rc-tools.md)。仍需在真实网络中验证。
 
 当网络路径切换到**同一个仍在工作的出口**时，Mist 可以让已打开的 TCP 流保持不断。例如，直连入口不再响应时，下载可以经由中继从同一个字节继续。如果出口本身丢失，应用会收到错误。UDP 允许丢包。
 
@@ -26,6 +28,7 @@ Mist 是用 Go 编写的会话层，不是 VPN。v1 的传输是它自己的通�
 
 | 需求 | 入口 |
 |---|---|
+| 查看测试结果和待办事项 | [阶段 0–5](docs/f5-local.md)（俄文） |
 | 了解承诺与边界 | [v1 规范](MIST-V1.md)（俄文） |
 | 查看评审意见 | [状态 #4、测量与未决问题](docs/issue-4.md)（俄文） |
 | 构建库并检查格式 | [Go API](mist.go)、[TLS 1.3 与 HTTP/2 通道](pipe/README.md)、[帧测试向量](testdata/v1_frames.json) |
@@ -72,6 +75,8 @@ go test -parallel 2 -fuzz FuzzRead -fuzztime 15s ./frame
 
 应用调用 `mist.NewClient`，传入 HTTPS 地址、凭据和 HTTP/2 客户端。上下文在会话结束前一直有效。
 
+请使用 `*http.Transport` 或 Go 默认的传输层。每次打开路径时，Mist 都会复制配置并建立独立的连接池。对于其他类型的 `RoundTripper`，函数会返回可用 `errors.Is` 匹配的 `errors.ErrUnsupported` 错误。如需自定义传输层，请向 `session.Connect` 提供各自独立的 `session.Path.Open` 回调。
+
 ```go
 c, err := mist.NewClient(ctx, []string{"https://exit.example.com:8443/mist/v1", "https://relay.example.com:8443/mist/v1"}, credential, httpClient)
 if err != nil {
@@ -81,7 +86,7 @@ defer c.Close()
 conn, err := c.DialContext(ctx, "tcp", "example.com:443")
 ```
 
-通过 `DialContext` 可以打开 TCP 流和已连接的 UDP 流。如需把请求发送到 EOF，先调用 `CloseWrite`，再读取响应并调用 `Close`。显式调用 `Close` 会取消该流。在出口一侧，服务所有者负责配置档案校验、地址限制和计量规则。完整流程见[本地测试](mist_test.go)。
+通过 `DialContext` 可以打开 TCP 流和已连接的 UDP 流。如需把请求发送到 EOF，先调用 `CloseWrite`，再读取响应并调用 `Close`。TCP 的 `Close` 最多等待五秒以确认剩余数据。如需立即取消，请使用 `Abort`。详见[关闭语义](docs/f5-close.md)（俄文）。在出口一侧，服务所有者负责配置档案校验、地址限制和计量规则。完整流程见[本地测试](mist_test.go)。
 
 ## 基于 Python 的独立 alpha
 

@@ -85,21 +85,28 @@ func roundTrip(t *testing.T, c net.Conn, p []byte) {
 	}
 }
 func TestRepeatedFailover(t *testing.T) {
-	checkCuts(t, 5)
+	for _, profile := range []string{"base", "tlv", "proof"} {
+		checkCuts(t, 5, profile)
+	}
 }
 
 // TestCutMatrix is opt-in to keep ordinary unit tests short.
 func TestCutMatrix(t *testing.T) {
 	if os.Getenv("MIST_CUT_MATRIX") != "1" {
-		t.Skip("set MIST_CUT_MATRIX=1 for 2,048 sessions")
+		t.Skip("set MIST_CUT_MATRIX=1 for 2,048 sessions per profile")
 	}
-	for i := range 2048 {
-		if !t.Run(fmt.Sprint(i), func(t *testing.T) { checkCuts(t, uint64(i)) }) {
-			return
+	for _, profile := range []string{"base", "tlv", "proof"} {
+		for i := range 2048 {
+			if !t.Run(profile+"/"+fmt.Sprint(i), func(t *testing.T) {
+				checkCuts(t, uint64(i), profile)
+			}) {
+				return
+			}
 		}
 	}
 }
-func checkCuts(t *testing.T, seed uint64) {
+func checkCuts(t *testing.T, seed uint64, profile string) {
+	negotiated, protected := profile != "base", profile == "proof"
 	addr, hits := echo(t)
 	srv := NewServer(ServerConfig{Dial: dial})
 	defer srv.Close()
@@ -110,15 +117,27 @@ func checkCuts(t *testing.T, seed uint64) {
 		paths = append(paths, Path{name, func(ctx context.Context) (io.ReadWriteCloser, error) {
 			a, b := net.Pipe()
 			i := calls.Add(1)
-			var left, right io.ReadWriteCloser = a, b
+			left, right := a, b
 			if i == 3 {
-				right = &fault{Conn: b, lostWelcome: true, cut: rng.IntN(frame.Header)}
+				size := frame.Header
+				if negotiated {
+					size += len(localSettings(0, true, true).appendTo(nil))
+				}
+				if protected {
+					size += 4 + len(secret{})
+				}
+				right = &fault{Conn: b, lostWelcome: true, cut: rng.IntN(size)}
 			} else if i <= 12 {
 				if i%2 == 0 {
 					right = &fault{Conn: b, cut: rng.IntN(1 << 14)}
 				} else {
 					left = &fault{Conn: a, cut: rng.IntN(1 << 14)}
 				}
+			}
+			if protected {
+				left, right = proofConn{settingsConn{left}, byte(i), true}, proofConn{settingsConn{right}, byte(i), true}
+			} else if negotiated {
+				left, right = settingsConn{left}, settingsConn{right}
 			}
 			go srv.Serve(ctx, "alice", right)
 			return left, nil
@@ -144,7 +163,7 @@ func checkCuts(t *testing.T, seed uint64) {
 	for round := 0; c.Stats().Epoch < 13 && round < 64; round++ {
 		roundTrip(t, st, p)
 	}
-	if c.Stats().Epoch != 13 || hits.Load() != 1 {
+	if c.Stats().Epoch != 13 || c.Stats().Negotiated != negotiated || c.Stats().ProtectedResume != protected || srv.ResumeReuses() != 0 || hits.Load() != 1 {
 		t.Fatal(c.Stats(), hits.Load())
 	}
 	if e = st.(*Stream).CloseWrite(); e != nil {
@@ -237,11 +256,11 @@ func TestDuplicateAndStaleProperties(t *testing.T) {
 		}
 		first.Epoch = 2
 		first.Body = body
-		if e := s.apply(s.link, first); e != nil || !bytes.Equal(st.recv.Bytes(), body) {
+		if e := s.apply(s.link, first); e != nil || !bytes.Equal(queueSnapshot(&st.recv), body) {
 			t.Fatal(i, e)
 		}
 		first.Pos = uint64(len(body) + 1)
-		if e := s.apply(s.link, first); e == nil {
+		if e := s.apply(s.link, first); e != nil || st.reset != frame.Protocol {
 			t.Fatal("gap accepted")
 		}
 		s.cancel()
@@ -458,7 +477,7 @@ func TestAckDoesNotStarveReverseWrite(t *testing.T) {
 	st := s.create(1, "tcp", "localhost:80", nil)
 	st.opened = true
 	st.openSent = true
-	st.send.WriteString("reverse")
+	st.send.Write([]byte("reverse"))
 	st.localFin = true
 	for _, kind := range []frame.Kind{frame.Ack, frame.Data, frame.Ack, frame.Fin} {
 		st.wantAck = true
