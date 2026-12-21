@@ -4,6 +4,7 @@ package pipe
 
 import (
 	"context"
+	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/tls"
 	"encoding/binary"
@@ -17,6 +18,12 @@ import (
 
 const (
 	mediaType       = "application/vnd.mist.pipe.v1"
+	flowHeader      = "Mist-Flow"
+	windowFlow      = "window-v1"
+	settingsHeader  = "Mist-Settings"
+	tlvSettings     = "tlv-v1"
+	resumeHeader    = "Mist-Resume"
+	resumeProof     = "proof-v1"
 	credentialLimit = 4096
 	handshakeBudget = 10 * time.Second
 	exporterLabel   = "EXPORTER-Mist-pipe-v1"
@@ -24,12 +31,28 @@ const (
 )
 
 var (
+	ErrBusy         = errors.New("mist pipe: admission limit")
 	ErrUnauthorized = errors.New("mist pipe: credential rejected")
 	ErrProtocol     = errors.New("mist pipe: incompatible transport or handshake")
 )
 
 func secure(cs *tls.ConnectionState) bool {
 	return cs != nil && cs.Version >= tls.VersionTLS13 && cs.NegotiatedProtocol == "h2"
+}
+
+// Unknown, repeated or comma-joined values cannot enable a capability.
+func hasToken(h http.Header, name, token string) bool {
+	fields := h.Values(name)
+	return len(fields) == 1 && fields[0] == token
+}
+
+func echoToken(reply, offer http.Header, name, token string) bool {
+	if !hasToken(offer, name, token) {
+		reply.Del(name)
+		return false
+	}
+	reply.Set(name, token)
+	return true
 }
 
 // Dial opens an authenticated stream to an HTTPS endpoint. The caller must
@@ -39,6 +62,10 @@ func Dial(parent context.Context, hc *http.Client, url string, credential string
 	if len(credential) == 0 || len(credential) > credentialLimit {
 		return nil, ErrUnauthorized
 	}
+	return dial(parent, hc, url, credential, nil)
+}
+
+func dial(parent context.Context, hc *http.Client, url string, credential string, device *Device) (io.ReadWriteCloser, error) {
 	if hc == nil {
 		hc = http.DefaultClient
 	}
@@ -82,6 +109,12 @@ func Dial(parent context.Context, hc *http.Client, url string, credential string
 	}
 	req.Header.Set("Content-Type", mediaType)
 	req.Header.Set("Accept-Encoding", "identity")
+	req.Header.Set(flowHeader, windowFlow)
+	req.Header.Set(settingsHeader, tlvSettings)
+	req.Header.Set(resumeHeader, resumeProof)
+	if device != nil {
+		req.Header.Set(authHeader, deviceAuth)
+	}
 	response, err := client.Do(req)
 	if err != nil {
 		return nil, failure(ctx, err)
@@ -93,17 +126,40 @@ func Dial(parent context.Context, hc *http.Client, url string, credential string
 		reader: response.Body, writer: sender,
 	}
 	context.AfterFunc(ctx, func() { s.Close() })
-	if response.ProtoMajor != 2 || !secure(response.TLS) || len(response.TLS.VerifiedChains) == 0 ||
-		response.StatusCode != http.StatusOK || response.Header.Get("Content-Type") != mediaType ||
+	if response.ProtoMajor != 2 || !secure(response.TLS) || len(response.TLS.VerifiedChains) == 0 {
+		return nil, ErrProtocol
+	}
+	if response.StatusCode == http.StatusTooManyRequests {
+		return nil, ErrBusy
+	}
+	if response.StatusCode != http.StatusOK || response.Header.Get("Content-Type") != mediaType ||
 		response.Header.Get("Content-Encoding") != "" || response.Uncompressed {
 		return nil, ErrProtocol
 	}
 
 	// No credentials are sent until the verified TLS peer has accepted the
 	// stream protocol. Keep credentials out of HTTP headers and access logs.
-	msg := make([]byte, 2+len(credential))
-	binary.BigEndian.PutUint16(msg, uint16(len(credential)))
-	copy(msg[2:], credential)
+	s.window = hasToken(response.Header, flowHeader, windowFlow)
+	s.settings = hasToken(response.Header, settingsHeader, tlvSettings)
+	s.resume = s.settings && hasToken(response.Header, resumeHeader, resumeProof)
+	s.device = device != nil
+	var nonce [bindingSize]byte
+	var msg []byte
+	if device != nil {
+		if !s.resume || !hasToken(response.Header, authHeader, deviceAuth) {
+			return nil, ErrProtocol
+		}
+		msg, err = device.response(response.TLS, response.Body, nonce[:])
+		if err != nil {
+			return nil, failure(ctx, err)
+		}
+	} else {
+		if len(response.Header.Values(authHeader)) != 0 {
+			return nil, ErrProtocol
+		}
+		msg = binary.BigEndian.AppendUint16(nil, uint16(len(credential)))
+		msg = append(msg, credential...)
+	}
 	if _, err := sender.Write(msg); err != nil {
 		return nil, failure(ctx, err)
 	}
@@ -117,9 +173,10 @@ func Dial(parent context.Context, hc *http.Client, url string, credential string
 	if status[0] != 1 {
 		return nil, ErrProtocol
 	}
-	var nonce [bindingSize]byte
-	if _, err := io.ReadFull(response.Body, nonce[:]); err != nil {
-		return nil, failure(ctx, err)
+	if device == nil {
+		if _, err := io.ReadFull(response.Body, nonce[:]); err != nil {
+			return nil, failure(ctx, err)
+		}
 	}
 	binding, err := response.TLS.ExportKeyingMaterial(exporterLabel, nonce[:], bindingSize)
 	if err != nil {
@@ -149,12 +206,43 @@ func failure(ctx context.Context, err error) error {
 // for multiple requests. Use the original ResponseWriter, or a transparent
 // wrapper exposing Unwrap. The endpoint must terminate TLS itself.
 func Handler(authorize func(string) (string, bool), serve func(context.Context, string, io.ReadWriteCloser)) http.Handler {
+	return HandlerWithDevices(authorize, nil, serve)
+}
+
+// HandlerWithDevices accepts a public key lookup by stable device ID. The
+// verified ID becomes the principal passed to serve. For a device-only route
+// pass nil as authorize. On a mixed route, enable legacy credentials only
+// for principals that are still permitted to use them. The constraints on
+// concurrency and TLS termination described by Handler apply here as well.
+func HandlerWithDevices(authorize func(string) (string, bool), lookup func(string) (ed25519.PublicKey, bool), serve func(context.Context, string, io.ReadWriteCloser)) http.Handler {
+	return (*Admission)(nil).HandlerWithDevices(authorize, lookup, serve)
+}
+
+// HandlerWithDevices shares this admission budget across all matching
+// requests. The slot is released before serve takes over the live stream.
+func (a *Admission) HandlerWithDevices(authorize func(string) (string, bool), lookup func(string) (ed25519.PublicKey, bool), serve func(context.Context, string, io.ReadWriteCloser)) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		if authorize == nil || serve == nil || req.ProtoMajor != 2 || !secure(req.TLS) ||
+		if serve == nil || req.ProtoMajor != 2 || !secure(req.TLS) ||
 			req.Method != http.MethodPost || req.Header.Get("Content-Type") != mediaType ||
 			req.Header.Get("Content-Encoding") != "" || req.ContentLength >= 0 {
 			w.WriteHeader(http.StatusBadRequest)
 			return
+		}
+		// Only the absence of an auth field selects the legacy parser.
+		device := len(req.Header.Values(authHeader)) != 0
+		if !device && authorize == nil || device && (lookup == nil || !hasToken(req.Header, authHeader, deviceAuth)) {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		var release func()
+		if a != nil {
+			var admitted bool
+			release, admitted = a.acquire(req)
+			if !admitted {
+				w.WriteHeader(http.StatusTooManyRequests)
+				return
+			}
+			defer release()
 		}
 		ctrl := http.NewResponseController(w)
 		end := time.Now().Add(handshakeBudget)
@@ -164,34 +252,67 @@ func Handler(authorize func(string) (string, bool), serve func(context.Context, 
 		}
 		w.Header().Set("Content-Type", mediaType)
 		w.Header().Set("Cache-Control", "no-store")
+		window := echoToken(w.Header(), req.Header, flowHeader, windowFlow)
+		settings := echoToken(w.Header(), req.Header, settingsHeader, tlvSettings)
+		w.Header().Del(resumeHeader)
+		resume := settings && echoToken(w.Header(), req.Header, resumeHeader, resumeProof)
+		w.Header().Del(authHeader)
+		if device {
+			if !resume {
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			w.Header().Set(authHeader, deviceAuth)
+		}
+		// In device mode the challenge is sent with the initial response.
+		// A legacy peer instead expects the nonce after authentication.
+		var reply [1 + bindingSize]byte
+		reply[0] = 1
+		rand.Read(reply[1:])
 		w.WriteHeader(http.StatusOK)
+		if device {
+			if _, err := w.Write(reply[:]); err != nil {
+				return
+			}
+		}
 		if ctrl.Flush() != nil {
 			return
 		}
-		principal, ok := authenticate(req.Body, authorize)
+		var principal string
+		var ok bool
+		ack := reply[:]
+		if device {
+			principal, ok = authenticateDevice(req, reply[1:], lookup)
+			ack = reply[:1]
+		} else {
+			principal, ok = authenticate(req.Body, authorize)
+		}
 		if !ok {
 			w.Write([]byte{0})
 			ctrl.Flush()
 			return
 		}
-		var reply [1 + bindingSize]byte
-		reply[0] = 1
-		rand.Read(reply[1:])
 		binding, err := req.TLS.ExportKeyingMaterial(exporterLabel, reply[1:], bindingSize)
 		if err != nil {
 			return
 		}
-		if _, err := w.Write(reply[:]); err != nil || ctrl.Flush() != nil {
+		if _, err := w.Write(ack); err != nil || ctrl.Flush() != nil {
 			return
 		}
 		if ctrl.SetReadDeadline(time.Time{}) != nil || ctrl.SetWriteDeadline(time.Time{}) != nil {
 			return
 		}
 		ctx, cancel := context.WithCancel(req.Context())
-		s := &stream{ctx: ctx, cancel: cancel, reader: req.Body, writer: w, ctrl: ctrl, binding: binding}
+		s := &stream{
+			ctx: ctx, cancel: cancel, reader: req.Body, writer: w, ctrl: ctrl,
+			binding: binding, window: window, settings: settings, resume: resume, device: device,
+		}
 		defer s.Close()
 		stop := context.AfterFunc(req.Context(), func() { s.Close() })
 		defer stop()
+		if release != nil {
+			release()
+		}
 		serve(ctx, principal, s)
 	})
 }
@@ -231,8 +352,30 @@ type stream struct {
 	writer   io.Writer
 	ctrl     *http.ResponseController // nil on the client
 	binding  []byte
+	window   bool
+	settings bool
+	resume   bool
+	device   bool
 	rmu, wmu sync.Mutex
 	once     sync.Once
+}
+
+// MistWindow reports whether this authenticated path negotiated window-v1.
+func (s *stream) MistWindow() bool { return s.window }
+
+// MistSettings reports whether this authenticated path negotiated tlv-v1.
+func (s *stream) MistSettings() bool { return s.settings }
+
+// MistDevice reports whether this path authenticated with a device signature.
+func (s *stream) MistDevice() bool { return s.device }
+
+// MistResumeBinding returns a private copy of the channel binding for
+// proof-v1, or nil on a path without the extension. Never send or log it.
+func (s *stream) MistResumeBinding() []byte {
+	if !s.resume {
+		return nil
+	}
+	return append([]byte(nil), s.binding...)
 }
 
 func (s *stream) Read(p []byte) (int, error) {

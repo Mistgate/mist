@@ -2,31 +2,57 @@ package session
 
 import (
 	"context"
-	"github.com/mistgate/mist/frame"
+	"errors"
 	"io"
 	"net"
 	"sync"
 	"time"
+
+	"github.com/mistgate/mist/frame"
+	"github.com/mistgate/mist/internal/limit"
 )
 
 type ServerConfig struct {
+	Limits Limits
+	// OnResumeReuse is called outside locks after revoking a session for
+	// proven reuse of a spent token. Only the authenticated device ID is
+	// provided. The callback must return promptly and may run concurrently.
+	OnResumeReuse func(principal string)
 	// Dial must enforce egress policy, including DNS and the resolved IP.
-	Dial                      func(ctx context.Context, principal, network, address string) (net.Conn, error)
+	// TCP origins needing a FIN to produce a response require CloseWrite.
+	// Without it the bridge stops writing but allows reads until EOF or Close.
+	Dial func(ctx context.Context, principal, network, address string) (net.Conn, error)
+	// Traffic reports bytes written to the origin (up) and newly acknowledged
+	// TCP bytes (down). UDP down counts payload written to the active path.
+	// Calls can overlap and must return promptly to avoid stalling the path.
 	Traffic                   func(principal string, up, down int64)
 	Allow                     func(principal string) bool
 	MaxSessions, PerPrincipal int
-	ResumeTTL, MaxAge, Stall  time.Duration
+	// MaxStreams limits active and closing streams per session. A nonpositive
+	// value uses DefaultMaxStreams. A legacy peer allows at most StreamLimit.
+	MaxStreams int
+	// MaxAge is a hard limit from START (default 24h). RESUME does not
+	// extend it. Expiry closes all streams without a renewal or warning.
+	ResumeTTL, MaxAge, Stall time.Duration
+	// StreamIdleTimeout expires a TCP or UDP stream with no payload
+	// progress. Zero selects 15 minutes. A negative value disables idle
+	// expiry, but does not disable cleanup of fully closed streams.
+	StreamIdleTimeout time.Duration
 }
 type ticket [32]byte
 type entry struct {
+	group       string
+	proof       *serverProof
 	st          *state
 	expiry, age *time.Timer
 }
 type Server struct {
-	cfg    ServerConfig
-	mu     sync.Mutex
-	live   map[ticket]*entry
-	closed bool
+	dials, controls *limit.Table[string]
+	cfg             ServerConfig
+	mu              sync.Mutex
+	live            map[ticket]*entry
+	closed          bool
+	reuses          uint64
 }
 
 func NewServer(cfg ServerConfig) *Server {
@@ -42,10 +68,15 @@ func NewServer(cfg ServerConfig) *Server {
 	if cfg.MaxAge <= 0 {
 		cfg.MaxAge = 24 * time.Hour
 	}
+	if cfg.StreamIdleTimeout == 0 {
+		cfg.StreamIdleTimeout = 15 * time.Minute
+	}
 	if cfg.Stall < 30*time.Millisecond {
 		cfg.Stall = 15 * time.Second
 	}
-	return &Server{cfg: cfg, live: make(map[ticket]*entry)}
+	s := &Server{cfg: cfg, live: make(map[ticket]*entry)}
+	s.initLimits()
+	return s
 }
 func (s *Server) Counts() map[string]int {
 	s.mu.Lock()
@@ -105,49 +136,105 @@ func (s *Server) end(principal string, all bool) int {
 func (s *Server) Kick(principal string) int { return s.end(principal, false) }
 func (s *Server) Close() error              { s.end("", true); return nil }
 
-func (s *Server) claim(id ticket, owner string, r frame.Record, l *link) (*entry, uint64) {
+// ResumeReuses counts verified reuse events, excluding invalid requests
+// and lost-WELCOME retries. It does not expose session material.
+func (s *Server) ResumeReuses() uint64 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.closed || owner == "" || s.cfg.Dial == nil {
-		return nil, frame.Refused
+	return s.reuses
+}
+
+func (s *Server) claim(id ticket, owner string, kind frame.Kind, l *link, q proofRequest, params []byte) (*entry, *serverProof, uint64) {
+	if owner == "" {
+		return nil, nil, frame.Refused
+	}
+	group := owner
+	if f := s.cfg.Limits.Group; f != nil {
+		group = f(owner)
+		if group == "" {
+			return nil, nil, frame.Refused
+		}
+	}
+	var initial *serverProof
+	if kind == frame.Start && l.binding != nil {
+		initial = newServerProof(l, id, q, params)
+		if initial == nil {
+			return nil, nil, frame.Expired
+		}
+	}
+	var revoked *state
+	s.mu.Lock()
+	defer func() {
+		s.mu.Unlock()
+		if revoked != nil {
+			revoked.stop(ErrExpired)
+			if f := s.cfg.OnResumeReuse; f != nil {
+				f(owner)
+			}
+		}
+	}()
+	if s.closed || s.cfg.Dial == nil {
+		return nil, nil, frame.Refused
 	}
 	e := s.live[id]
 	if e == nil {
-		if r.Kind != frame.Start {
-			return nil, frame.Expired
+		if kind != frame.Start {
+			return nil, nil, frame.Expired
 		}
-		if len(s.live) >= s.cfg.MaxSessions {
-			return nil, frame.Capacity
-		}
-		n := 0
-		for _, other := range s.live {
-			if other.st.owner == owner {
-				n++
-			}
-		}
-		if n >= s.cfg.PerPrincipal {
-			return nil, frame.Capacity
+		if !s.admit(owner, group) {
+			return nil, nil, frame.Capacity
 		}
 		st := newState(context.Background())
 		st.owner = owner
 		st.exit = s
-		e = &entry{st: st}
+		e = &entry{st: st, proof: initial, group: group}
 		s.live[id] = e
 		e.age = time.AfterFunc(s.cfg.MaxAge, func() { s.retire(id, e, 0) })
-	} else if e.st.owner != owner {
-		return nil, frame.Expired
+	} else if e.st.owner != owner || e.group != group || (e.proof != nil) != (l.binding != nil) {
+		return nil, nil, frame.Expired
 	}
-	// With an unconfirmed first handshake no application stream can yet
-	// exist. Repeating START is permitted only while no stream was opened.
-	// Check this condition under the same lock as installing the link.
-	if !e.st.attach(l, r.Kind == frame.Start) {
-		return nil, frame.Expired
+	// Validate the proof and settings, transfer ownership and spend the
+	// token as one transition. No failed check can advance the epoch.
+	st := e.st
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	// Only the initial, still empty and unconfirmed START can be
+	// replaced. Require possession of the ephemeral key for this ID.
+	if initial != nil && st.epoch != 0 && (len(q.retrySig) == 0 || st.confirmed || st.high != 0 || st.epoch != e.proof.initialEpoch) {
+		return nil, nil, frame.Expired
+	}
+	var result proofResult
+	now := time.Now()
+	if kind == frame.Resume && e.proof != nil {
+		if st.device != l.device || st.params != l.params {
+			return nil, nil, frame.Expired
+		}
+		result = e.proof.verify(st, l, id, q, params, now)
+		switch result {
+		case invalidProof:
+			return nil, nil, frame.Expired
+		case reusedToken:
+			s.remove(id, e)
+			s.reuses++
+			st.cancel()
+			revoked = st
+			return nil, nil, frame.Expired
+		}
+	}
+	if !st.attachLocked(l, kind == frame.Start) {
+		return nil, nil, frame.Expired
+	}
+	if initial != nil {
+		e.proof = initial
+	}
+	if kind == frame.Resume && e.proof != nil {
+		e.proof.rotate(result, q.issued, now)
 	}
 	if e.expiry != nil {
 		e.expiry.Stop()
 		e.expiry = nil
 	}
-	return e, 0
+	return e, e.proof, 0
 }
 
 // Serve accepts exactly one pre-authenticated, ordered, full duplex path.
@@ -158,7 +245,9 @@ func (s *Server) Serve(ctx context.Context, owner string, p io.ReadWriteCloser) 
 	defer cancel()
 	t := time.AfterFunc(5*time.Second, func() { p.Close() })
 	defer t.Stop()
-	r, err := frame.Read(p)
+	l := newLink(p, 0)
+	codec := frame.Codec{Settings: l.settings}
+	r, err := codec.Read(p)
 	if err != nil || r.Kind != frame.Start && r.Kind != frame.Resume || ctx.Err() != nil {
 		return
 	}
@@ -168,8 +257,29 @@ func (s *Server) Serve(ctx context.Context, owner string, p io.ReadWriteCloser) 
 		return
 	}
 	id := ticket(r.Body)
-	l := newLink(p, r.Epoch)
-	e, code := s.claim(id, owner, r, l)
+	l.epoch = r.Epoch
+	if !l.validBinding() {
+		reject(frame.Expired)
+		return
+	}
+	params := r.Body[len(id):]
+	var q proofRequest
+	if l.binding != nil {
+		q, params, err = readProof(params)
+		if err != nil {
+			reject(frame.Expired)
+			return
+		}
+	}
+	if l.selectSettings(s.cfg.MaxStreams, r.Kind, params) != nil {
+		if l.binding != nil {
+			reject(frame.Expired)
+		} else {
+			reject(frame.Protocol)
+		}
+		return
+	}
+	e, proof, code := s.claim(id, owner, r.Kind, l, q, params)
 	if e == nil {
 		reject(code)
 		return
@@ -178,7 +288,13 @@ func (s *Server) Serve(ctx context.Context, owner string, p io.ReadWriteCloser) 
 		s.retire(id, e, 0)
 		return
 	}
-	err = frame.Write(p, frame.Record{Kind: frame.Welcome, Epoch: r.Epoch})
+	var welcome []byte
+	if proof != nil {
+		welcome = proof.welcome(id, l)
+	} else {
+		welcome = l.params.appendTo(nil)
+	}
+	err = codec.Write(p, frame.Record{Kind: frame.Welcome, Epoch: r.Epoch, Body: welcome})
 	t.Stop()
 	if err == nil {
 		err = e.st.run(l, s.cfg.Stall)
@@ -198,7 +314,7 @@ func (s *Server) Serve(ctx context.Context, owner string, p io.ReadWriteCloser) 
 		s.mu.Unlock()
 		return
 	}
-	if e.st.ctx.Err() != nil || err == frame.ErrFrame {
+	if e.st.ctx.Err() != nil || errors.Is(err, frame.ErrFrame) || !s.retain(e.group) {
 		s.remove(id, e)
 		s.mu.Unlock()
 		e.st.stop(ErrExpired)
@@ -231,6 +347,9 @@ func (s *Server) bridge(st *Stream) {
 		return
 	}
 	st.opened = true
+	if d := s.cfg.StreamIdleTimeout; d > 0 {
+		st.armCleanup(d)
+	}
 	session.signal()
 	session.mu.Unlock()
 	defer conn.Close()
@@ -241,7 +360,13 @@ func (s *Server) bridge(st *Stream) {
 	copyOne := func(dst io.Writer, src io.Reader, up bool) error {
 		buf := make([]byte, frame.MaxData)
 		for {
-			n, e := src.Read(buf)
+			var n int
+			var e error
+			if up && st.target.network == "tcp" {
+				n, e = st.read(buf, true)
+			} else {
+				n, e = src.Read(buf)
+			}
 			if n > 0 || e == nil && st.target.network == "udp" {
 				if st.target.network == "udp" && n > frame.MaxPacket {
 					session.mu.Lock()
@@ -250,12 +375,18 @@ func (s *Server) bridge(st *Stream) {
 					continue
 				}
 				m, werr := dst.Write(buf[:n])
-				if s.cfg.Traffic != nil && m > 0 {
-					if up {
-						s.cfg.Traffic(session.owner, int64(m), 0)
-					} else {
-						s.cfg.Traffic(session.owner, 0, int64(m))
+				// Do not let a client's graceful Close cancel a blocked
+				// origin write after an early ACK. The application cannot
+				// write this buffer again even if RESUME replays DATA.
+				if up && st.target.network == "tcp" && m > 0 && m <= n {
+					session.mu.Lock()
+					if st.err == nil {
+						st.consume(m)
 					}
+					session.mu.Unlock()
+				}
+				if up && s.cfg.Traffic != nil && m > 0 {
+					s.cfg.Traffic(session.owner, int64(m), 0)
 				}
 				if werr != nil {
 					return werr
@@ -266,8 +397,12 @@ func (s *Server) bridge(st *Stream) {
 			}
 			if e == io.EOF && st.target.network == "tcp" {
 				if half, ok := dst.(interface{ CloseWrite() error }); ok {
-					return half.CloseWrite()
+					if err := half.CloseWrite(); !errors.Is(err, errors.ErrUnsupported) {
+						return err
+					}
 				}
+				// Closing the whole connection here would discard a pending reply.
+				return nil
 			}
 			if e != nil {
 				return e

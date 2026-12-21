@@ -1,0 +1,126 @@
+# Windows amd64, Go 1.27.5, go vet ./... passed, MIST_CUT_MATRIX=1, MIST_V1_DIR=ea8ae66
+ok  	github.com/mistgate/mist	14.638s
+ok  	github.com/mistgate/mist/cmd/mist-bench	10.409s
+?   	github.com/mistgate/mist/cmd/mist-memory	[no test files]
+ok  	github.com/mistgate/mist/cmd/mist-soak	1.917s
+ok  	github.com/mistgate/mist/frame	0.457s
+ok  	github.com/mistgate/mist/internal/limit	0.354s
+ok  	github.com/mistgate/mist/pipe	1.296s
+ok  	github.com/mistgate/mist/session	46.054s
+
+# Linux amd64, WSL, Go 1.27.5, -race
+session
+PASS
+frame
+PASS
+pipe
+PASS
+limit
+PASS
+mist-bench
+PASS
+mist-soak
+PASS
+mist
+PASS
+
+# Linux amd64, WSL, -race and loopback faults
+--- PASS: TestF0Freeze (8.68s)
+    rc_endurance_test.go:184: elapsed=30.018227837s cuts=15 resumes=15 dials=1 bytes_each=4423680 worst_cut_to_echo_ms=34.44 reuses=0 sha256=c090ca351b880164b0e4ab0b8e4a472485f5d72c50412a73e4bd27328da9f62c
+--- PASS: TestRCEndurance (30.04s)
+--- PASS: TestRCSharedOutage (5.77s)
+
+# Accelerated certificate expiry, Windows x64
+=== RUN   TestCertificateExpiryDuringResume
+    path_tls_test.go:155: expired_A_fallback=true both_expired=true cause=x509.Expired origin_dials=1 resumes=2
+--- PASS: TestCertificateExpiryDuringResume (0.01s)
+PASS
+ok  	github.com/mistgate/mist	1.030s
+
+# Linux amd64, WSL, -race after certificate fixture update
+--- PASS: TestF0Freeze (8.53s)
+    path_tls_test.go:155: expired_A_fallback=true both_expired=true cause=x509.Expired origin_dials=1 resumes=2
+--- PASS: TestCertificateExpiryDuringResume (0.06s)
+    rc_endurance_test.go:198: elapsed=30.017545624s cuts=15 resumes=15 dials=1 bytes_each=4423680 worst_cut_to_echo_ms=14.92 reuses=0 sha256=c090ca351b880164b0e4ab0b8e4a472485f5d72c50412a73e4bd27328da9f62c
+--- PASS: TestRCEndurance (30.03s)
+--- PASS: TestRCSharedOutage (5.75s)
+
+# v1 compatibility, Windows amd64
+=== RUN   TestV1ReleaseInterop
+        === RUN   TestReleases
+        === RUN   TestReleases/client-v1_exit-v1
+            interop_test.go:309: bytes each way=2097152 requests A/B=1/1 origin dials=16 window paths=0 settings paths=0 protected paths=0
+        === RUN   TestReleases/client-v1_exit-current
+            interop_test.go:309: bytes each way=2097152 requests A/B=1/1 origin dials=16 window paths=0 settings paths=0 protected paths=0
+        === RUN   TestReleases/client-current_exit-v1
+            interop_test.go:309: bytes each way=2097152 requests A/B=1/1 origin dials=16 window paths=0 settings paths=0 protected paths=0
+        === RUN   TestReleases/client-current_exit-current
+            interop_test.go:309: bytes each way=2097152 requests A/B=1/1 origin dials=64 window paths=2 settings paths=2 protected paths=2
+        --- PASS: TestReleases (0.43s)
+            --- PASS: TestReleases/client-v1_exit-v1 (0.10s)
+            --- PASS: TestReleases/client-v1_exit-current (0.09s)
+            --- PASS: TestReleases/client-current_exit-v1 (0.09s)
+            --- PASS: TestReleases/client-current_exit-current (0.15s)
+        PASS
+        ok  	compat.test	1.656s
+--- PASS: TestV1ReleaseInterop (4.13s)
+PASS
+ok  	github.com/mistgate/mist	5.573s
+
+# Integration check, Windows amd64, panel, node and client
+ok  	github.com/mistgate/mistgate/internal/panel/store	2.576s
+ok  	github.com/mistgate/mistgate/internal/panel/subs	1.795s
+ok  	github.com/mistgate/mistgate/internal/panel/fleet	1.764s
+ok  	github.com/mistgate/mistgate/internal/node/agent	0.606s
+ok  	github.com/mistgate/mistgate/internal/node/egress	7.927s
+ok  	github.com/mistgate/mistgate/internal/node/mist	1.306s
+=== RUN   TestMistWindowsInterop
+=== RUN   TestMistWindowsInterop/legacy
+    mist_client_e2e_test.go:249: 2 devices, 2 TCP origins, 1 UDP origin, A to B resume, active revocation, stale credential rejected, peer alive, zero sessions
+=== RUN   TestMistWindowsInterop/registered
+    mist_client_e2e_test.go:249: 2 devices, 2 TCP origins, 1 UDP origin, A to B resume, active revocation, stale credential rejected, peer alive, zero sessions
+--- PASS: TestMistWindowsInterop (10.39s)
+    --- PASS: TestMistWindowsInterop/legacy (0.61s)
+    --- PASS: TestMistWindowsInterop/registered (1.35s)
+PASS
+ok  	github.com/mistgate/mistgate/internal/node/mist	10.594s
+
+# Diagnostic tools after extraction, Windows and Linux amd64
+linux-bench.log passed
+linux-soak.log passed
+win-bench.log passed
+win-memory.log passed
+win-soak.log passed
+
+# FuzzRead Windows amd64, 2 workers
+fuzz: elapsed: 1m30s, execs: 7400132 (0/sec), new interesting: 5 (total: 34)
+PASS
+ok  	github.com/mistgate/mist/frame	90.716s
+
+# FuzzStreamCodec Windows amd64, 2 workers
+fuzz: elapsed: 1m30s, execs: 5267822 (0/sec), new interesting: 7 (total: 41)
+PASS
+ok  	github.com/mistgate/mist/frame	90.713s
+
+# FuzzSettings Windows amd64, 2 workers
+fuzz: elapsed: 1m30s, execs: 3862050 (0/sec), new interesting: 2 (total: 24)
+PASS
+ok  	github.com/mistgate/mist/session	90.900s
+
+# Python alpha and byte-identical alpha ZIP rebuild
+----------------------------------------------------------------------
+Ran 151 tests in 28.707s
+
+OK
+
+# Release builder
+test_archives (test_build_rc.ReleaseTests.test_archives) ... ok
+test_tool_targets (test_build_rc.ReleaseTests.test_tool_targets) ... ok
+test_unsafe_git_entry (test_build_rc.ReleaseTests.test_unsafe_git_entry) ... ok
+test_version (test_build_rc.ReleaseTests.test_version) ... ok
+test_windows_checkout_uses_committed_bytes (test_build_rc.ReleaseTests.test_windows_checkout_uses_committed_bytes) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.312s
+
+OK

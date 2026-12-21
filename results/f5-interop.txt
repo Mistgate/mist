@@ -1,0 +1,28 @@
+=== RUN   TestV1ReleaseInterop
+        === RUN   TestReleases
+        === RUN   TestReleases/client-v1_exit-v1
+            interop_test.go:309: bytes each way=2097152 requests A/B=1/1 origin dials=16 window paths=0 settings paths=0 protected paths=0
+        === RUN   TestReleases/client-v1_exit-current
+            interop_test.go:309: bytes each way=2097152 requests A/B=1/1 origin dials=16 window paths=0 settings paths=0 protected paths=0
+        === RUN   TestReleases/client-current_exit-v1
+            interop_test.go:309: bytes each way=2097152 requests A/B=1/1 origin dials=16 window paths=0 settings paths=0 protected paths=0
+        === RUN   TestReleases/client-current_exit-current
+            interop_test.go:309: bytes each way=2097152 requests A/B=1/1 origin dials=64 window paths=2 settings paths=2 protected paths=2
+        --- PASS: TestReleases (0.28s)
+            --- PASS: TestReleases/client-v1_exit-v1 (0.07s)
+            --- PASS: TestReleases/client-v1_exit-current (0.06s)
+            --- PASS: TestReleases/client-current_exit-v1 (0.06s)
+            --- PASS: TestReleases/client-current_exit-current (0.10s)
+        PASS
+        ok  	compat.test	1.086s
+--- PASS: TestV1ReleaseInterop (2.85s)
+=== RUN   TestF1PythonPeer
+--- PASS: TestF1PythonPeer (0.31s)
+=== RUN   TestV1PythonPeer
+--- PASS: TestV1PythonPeer (0.07s)
+=== RUN   TestProofPythonPeer
+--- PASS: TestProofPythonPeer (0.09s)
+=== RUN   TestSettingsPythonPeer
+--- PASS: TestSettingsPythonPeer (0.05s)
+PASS
+ok  	github.com/mistgate/mist	4.235s
