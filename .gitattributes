@@ -7,3 +7,9 @@ lab/session_client.py text eol=lf
 lab/session_exit.py text eol=lf
 lab/session_wire.py text eol=lf
 lab/shared_exit.py text eol=lf
+
+# Fold measurement output in GitHub diffs. Keep reports and fixtures visible.
+results/**/*.json linguist-generated
+results/**/*.jsonl linguist-generated
+results/**/*.csv linguist-generated
+results/**/*.txt linguist-generated
