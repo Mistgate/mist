@@ -26,8 +26,11 @@ const (
 	resumeProof     = "proof-v1"
 	credentialLimit = 4096
 	handshakeBudget = 10 * time.Second
-	exporterLabel   = "EXPORTER-Mist-pipe-v1"
-	bindingSize     = 32
+	// Server side, request to credential. Like the first frame in session.Serve
+	// it bounds how long an unauthenticated stream holds an admission slot.
+	authBudget    = 5 * time.Second
+	exporterLabel = "EXPORTER-Mist-pipe-v1"
+	bindingSize   = 32
 )
 
 var (
@@ -245,7 +248,7 @@ func (a *Admission) HandlerWithDevices(authorize func(string) (string, bool), lo
 			defer release()
 		}
 		ctrl := http.NewResponseController(w)
-		end := time.Now().Add(handshakeBudget)
+		end := time.Now().Add(authBudget)
 		if ctrl.SetReadDeadline(end) != nil || ctrl.SetWriteDeadline(end) != nil {
 			w.WriteHeader(http.StatusInternalServerError)
 			return

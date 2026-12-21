@@ -181,6 +181,10 @@ func TestProofReuseRevokesOnlyMatchingSession(t *testing.T) {
 }
 
 func TestProofLostWelcomeBound(t *testing.T) {
+	// Two lost WELCOMEs in a row must not end a session the client can still recover.
+	if retryGrace < defaultRetryBudget {
+		t.Fatalf("retry grace %v shorter than the client retry budget %v", retryGrace, defaultRetryBudget)
+	}
 	s := NewServer(ServerConfig{Dial: dial})
 	defer s.Close()
 	var c clientProof

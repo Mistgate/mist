@@ -61,6 +61,36 @@ func TestAdmissionHoldsOnlyAuthentication(t *testing.T) {
 	}
 }
 
+func TestAdmissionPeerCannotHoldEverySlot(t *testing.T) {
+	a := NewAdmission(AdmissionConfig{MaxPending: 16, PeerPending: 2})
+	acquire := func(peer string) (func(), bool) {
+		req := httptest.NewRequest(http.MethodPost, "/", nil)
+		req.RemoteAddr = peer
+		return a.acquire(req)
+	}
+	var held []func()
+	// Rotating addresses inside one IPv6 /64 is one peer.
+	for i, peer := range []string{"[2001:db8::1]:1", "[2001:db8::2]:1", "[2001:db8::3]:1"} {
+		release, ok := acquire(peer)
+		if ok != (i < 2) {
+			t.Fatalf("%s admitted=%v", peer, ok)
+		}
+		if ok {
+			held = append(held, release)
+		}
+	}
+	if _, ok := acquire("[2001:db8:0:1::1]:1"); !ok {
+		t.Fatal("neighbouring /64 refused")
+	}
+	if _, ok := acquire("192.0.2.1:1"); !ok {
+		t.Fatal("other peer refused")
+	}
+	held[0]()
+	if _, ok := acquire("[2001:db8::4]:1"); !ok {
+		t.Fatal("released slot not returned to the peer")
+	}
+}
+
 func TestAdmissionPeerAndRefill(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		a := NewAdmission(AdmissionConfig{MaxPending: 1, PerIP: 1, Burst: 2, MaxIPs: 2})

@@ -91,7 +91,9 @@ func (s *state) monitor(l *link, timeout time.Duration, stop <-chan struct{}) {
 				checked = true
 			} else {
 				// Keep B serving until A returns WELCOME. No concurrent session
-				// handshake can run even if B disconnects while we wait.
+				// handshake can run even if B disconnects while we wait. The wait
+				// is bounded by the preparation timer (OpenTimeout); a lost WELCOME
+				// is retried by reconnect, which the exit accepts for retryGrace.
 				next, err := c.commit(f, l, true)
 				if err == nil {
 					l.successor = next

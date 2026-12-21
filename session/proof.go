@@ -13,9 +13,13 @@ import (
 )
 
 const (
-	tagToken   uint16 = 6 // WELCOME: token (32 bytes)
-	tagProof   uint16 = 8 // issuing epoch (8), MAC (32), optional START retry signature (64)
-	retryGrace        = 5 * time.Second
+	tagToken uint16 = 6 // WELCOME: token (32 bytes)
+	tagProof uint16 = 8 // issuing epoch (8), MAC (32), optional START retry signature (64)
+	// A lost WELCOME on RESUME may be retried with the previous token for the
+	// whole default client retry budget. A shorter window turns two lost
+	// replies on a bad link into a terminal REJECT while the client could
+	// still recover.
+	retryGrace = defaultRetryBudget
 )
 
 type secret [sha256.Size]byte

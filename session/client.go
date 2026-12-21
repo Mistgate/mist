@@ -19,6 +19,10 @@ import (
 // An explicit refusal of the device or session must instead return ErrRefused.
 var ErrPathRejected = errors.New("mist: path rejected")
 
+// defaultRetryBudget is Options.RetryBudget when unset. The exit keeps the
+// previous RESUME token valid for the same time after a lost WELCOME.
+const defaultRetryBudget = 12 * time.Second
+
 // Path.Open must honor cancellation until Close and return a fresh,
 // authenticated stream to the same exit. Close must interrupt concurrent IO.
 type Path struct {
@@ -111,7 +115,7 @@ func ConnectWith(ctx context.Context, paths []Path, opts Options) (*Client, erro
 		opts.OpenTimeout = 3 * time.Second
 	}
 	if opts.RetryBudget <= 0 {
-		opts.RetryBudget = 12 * time.Second
+		opts.RetryBudget = defaultRetryBudget
 	}
 	if opts.Stagger <= 0 {
 		opts.Stagger = 250 * time.Millisecond
