@@ -51,12 +51,12 @@ func checkH2(t *testing.T, parts int, pace time.Duration) {
 	defer svc.Close()
 	roots := x509.NewCertPool()
 	var urls []string
-	var current atomic.Pointer[context.CancelFunc]
-	for range 2 {
+	var current [2]atomic.Pointer[context.CancelFunc]
+	for idx := range 2 {
 		handler := pipe.Handler(func(key string) (string, bool) { return "device", key == "test-credential" }, func(ctx context.Context, id string, p io.ReadWriteCloser) {
 			child, cut := context.WithCancel(ctx)
 			defer cut()
-			current.Store(&cut)
+			current[idx].Store(&cut)
 			svc.Serve(child, id, p)
 		})
 		server := httptest.NewUnstartedServer(handler)
@@ -133,8 +133,13 @@ func checkH2(t *testing.T, parts int, pace time.Duration) {
 			cut = (i+1)%100 == 0 && i+1 < parts
 		}
 		if cut {
-			before := c.Stats().Epoch
-			(*current.Load())()
+			active := c.Stats()
+			before := active.Epoch
+			idx := 0
+			if "https://"+active.Path+"/mist/v1" == urls[1] {
+				idx = 1
+			}
+			(*current[idx].Load())()
 			for c.Stats().Epoch == before {
 				select {
 				case <-ctx.Done():
@@ -154,7 +159,15 @@ func checkH2(t *testing.T, parts int, pace time.Duration) {
 	if sent.err != nil {
 		t.Fatal(sent.err)
 	}
-	if !bytes.Equal(sent.hash, h.Sum(nil)) || dials.Load() != 1 || c.Stats().Epoch != uint64(cuts+1) || up.Load() != size || down.Load() != size {
+	// The last Read queues a cumulative ACK. Let it reach the exit before
+	// checking the downstream count or terminating the session.
+	for end := time.Now().Add(2 * time.Second); down.Load() < size && time.Now().Before(end); {
+		time.Sleep(time.Millisecond)
+	}
+	stats := c.Stats()
+	t.Logf("cuts=%d resumes=%d failbacks=%d", cuts, stats.Resumes, stats.Failbacks)
+	if !bytes.Equal(sent.hash, h.Sum(nil)) || dials.Load() != 1 || stats.Epoch != uint64(cuts+1)+stats.Failbacks ||
+		stats.Resumes != uint64(cuts)+stats.Failbacks || pace > 0 && stats.Failbacks == 0 || up.Load() != size || down.Load() != size {
 		t.Fatalf("dials=%d up=%d down=%d %+v", dials.Load(), up.Load(), down.Load(), c.Stats())
 	}
 	t.Logf("elapsed=%s dials=%d up=%d down=%d epoch=%d sha256=%x", time.Since(started), dials.Load(), up.Load(), down.Load(), c.Stats().Epoch, h.Sum(nil))

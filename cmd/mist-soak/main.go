@@ -16,6 +16,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"runtime"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -65,7 +66,10 @@ type report struct {
 
 type counters struct {
 	sockets, origins, dials, bytes, calls atomic.Int64
+	devices                               map[string]string
 }
+
+func testToken(id int) string { return "local-soak-only-" + strconv.Itoa(id) }
 
 // Count TCP payload bytes at one endpoint only, including TLS and HTTP/2.
 type meteredListener struct {
@@ -105,7 +109,7 @@ func source(id byte, size int64) io.Reader {
 
 func (c *counters) dial(size int64) func(context.Context, string, string, string) (net.Conn, error) {
 	return func(_ context.Context, principal, network, addr string) (net.Conn, error) {
-		if principal != "fixture" || network != "tcp" || addr != target {
+		if _, ok := c.devices[principal]; !ok || network != "tcp" || addr != target {
 			return nil, errors.New("unexpected test origin")
 		}
 		c.dials.Add(1)
@@ -115,8 +119,18 @@ func (c *counters) dial(size int64) func(context.Context, string, string, string
 			defer c.origins.Add(-1)
 			defer b.Close()
 			var id [1]byte
-			if _, err := io.ReadFull(b, id[:]); err == nil {
-				io.Copy(b, source(id[0], size))
+			if _, err := io.ReadFull(b, id[:]); err != nil || principal != testToken(int(id[0])) {
+				return
+			}
+			body := source(id[0], size)
+			if _, err := io.CopyN(b, body, size/2); err != nil {
+				return
+			}
+			// Do not generate any of the second half until the application
+			// requests it. A negotiated window may exceed the whole file.
+			var next [1]byte
+			if _, err := io.ReadFull(b, next[:]); err == nil && next[0] == 1 {
+				io.Copy(b, body)
 			}
 		}()
 		return a, nil
@@ -126,7 +140,8 @@ func (c *counters) dial(size int64) func(context.Context, string, string, string
 func (c *counters) listener(exit *session.Server) *httptest.Server {
 	mux := http.NewServeMux()
 	mux.Handle("/mist/v1", pipe.Handler(func(token string) (string, bool) {
-		return "fixture", token == "local-soak-only"
+		principal, ok := c.devices[token]
+		return principal, ok
 	}, exit.Serve))
 	s := httptest.NewUnstartedServer(mux)
 	s.EnableHTTP2 = true
@@ -145,9 +160,15 @@ func (c *counters) listener(exit *session.Server) *httptest.Server {
 
 func (r *report) measure(ctx context.Context, hold time.Duration, cutFirst bool) {
 	started := time.Now()
-	var c counters
+	// Each simulated account has a single authenticated session. Using
+	// one account for all clients would exhaust its fair share of slots.
+	c := counters{devices: make(map[string]string, r.Limit)}
+	for i := range r.Limit {
+		token := testToken(i)
+		c.devices[token] = token
+	}
 	exit := session.NewServer(session.ServerConfig{
-		Dial: c.dial(r.BytesPerFile), MaxSessions: r.Limit, PerPrincipal: r.Limit, ResumeTTL: ttl,
+		Dial: c.dial(r.BytesPerFile), MaxSessions: r.Limit, PerPrincipal: 1, ResumeTTL: ttl,
 	})
 	// Only the measured device uses a. The other devices keep independent
 	// connections on a peer listener even when the measured socket is cut.
@@ -164,7 +185,7 @@ func (r *report) measure(ctx context.Context, hold time.Duration, cutFirst bool)
 		r.Samples = append(r.Samples, sample{
 			Phase: phase, TLSBytes: c.bytes.Load(), IOCalls: c.calls.Load(), ProcessCPUMS: cpuMS(), ElapsedMS: time.Since(started).Milliseconds(),
 			HeapAlloc: m.HeapAlloc, HeapInuse: m.HeapInuse, StackInuse: m.StackInuse, Sys: m.Sys,
-			Goroutines: runtime.NumGoroutine(), Sessions: exit.Counts()["fixture"],
+			Goroutines: runtime.NumGoroutine(), Sessions: len(exit.Counts()),
 			TCPConnections: c.sockets.Load(), OpenOrigins: c.origins.Load(), OriginDials: c.dials.Load(),
 		})
 	}
@@ -193,7 +214,7 @@ func (r *report) measure(ctx context.Context, hold time.Duration, cutFirst bool)
 		tr := first.Client().Transport.(*http.Transport).Clone()
 		tr.Proxy = nil
 		transports = append(transports, tr)
-		cl, err := mist.NewClient(ctx, []string{first.URL + "/mist/v1", b.URL + "/mist/v1"}, "local-soak-only", &http.Client{Transport: tr})
+		cl, err := mist.NewClient(ctx, []string{first.URL + "/mist/v1", b.URL + "/mist/v1"}, testToken(i), &http.Client{Transport: tr})
 		if err != nil {
 			r.Errors = append(r.Errors, "open session")
 			snapshot("open_failed")
@@ -205,7 +226,7 @@ func (r *report) measure(ctx context.Context, hold time.Duration, cutFirst bool)
 		}
 	}
 	snapshot("all_ready")
-	if c.sockets.Load() != int64(r.Limit) || exit.Counts()["fixture"] != r.Limit {
+	if c.sockets.Load() != int64(r.Limit) || len(exit.Counts()) != r.Limit {
 		r.Errors = append(r.Errors, "independent session count")
 	}
 	select {
@@ -253,7 +274,7 @@ func (r *report) measure(ctx context.Context, hold time.Duration, cutFirst bool)
 			r.UnexpectedSessions++
 		}
 	}
-	if r.UnexpectedSessions != 0 || exit.Counts()["fixture"] != r.Limit {
+	if r.UnexpectedSessions != 0 || len(exit.Counts()) != r.Limit {
 		r.Errors = append(r.Errors, "unexpected reconnect or disconnect")
 	}
 	if c.dials.Load() != int64(2*r.Active) {
@@ -276,11 +297,11 @@ func (r *report) measure(ctx context.Context, hold time.Duration, cutFirst bool)
 	snapshot("closed")
 	time.Sleep(time.Second)
 	snapshot("closed_1s")
-	if exit.Counts()["fixture"] != 0 {
+	if len(exit.Counts()) != 0 {
 		time.Sleep(ttl)
 		snapshot("after_resume_ttl")
 	}
-	if exit.Counts()["fixture"] != 0 || c.origins.Load() != 0 || c.sockets.Load() != 0 {
+	if len(exit.Counts()) != 0 || c.origins.Load() != 0 || c.sockets.Load() != 0 {
 		r.Errors = append(r.Errors, "resources still open")
 	}
 	exit.Close()
@@ -322,8 +343,11 @@ func download(ctx context.Context, cl *session.Client, a *httptest.Server, id in
 	if cut {
 		a.CloseClientConnections()
 	}
-	// Read more than the maximum stream window to exclude a result served
-	// entirely from bytes already buffered when the socket was closed.
+	// The same application barrier is used in the control and cut rounds.
+	if _, err = conn.Write([]byte{1}); err != nil {
+		x.Error = "request second half"
+		return
+	}
 	n, err := io.CopyN(h, conn, 256<<10)
 	x.Bytes += n
 	if err != nil {

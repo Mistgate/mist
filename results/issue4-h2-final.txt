@@ -13,4 +13,4 @@
     mist_test.go:32: elapsed=5m0.0045655s dials=1 up=314572800 down=314572800 epoch=12 sha256=2281546b62b89d520d95cef48114b5c7784da97f70e5b6fafad04969ddacbc0a
 --- PASS: TestH2LongSession (300.02s)
 PASS
-ok  	git.mistgate.app/mistgate/mist	301.160s
+ok  	mist	301.160s

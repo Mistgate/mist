@@ -1,0 +1,16 @@
+{"experiment":"mixlast","version":"previous","pair":1,"samples":256,"workers":8,"bytes_each":65536,"p50_ms":1.9997,"p95_ms":3.074,"p99_ms":3.678,"bulk_rounds":606,"aggregate_mbps":1321.41}
+{"experiment":"mixlast","version":"previous","pair":2,"samples":256,"workers":8,"bytes_each":65536,"p50_ms":2.0005,"p95_ms":3.0174,"p99_ms":3.536,"bulk_rounds":607,"aggregate_mbps":1328.1}
+{"experiment":"mixlast","version":"previous","pair":3,"samples":256,"workers":8,"bytes_each":65536,"p50_ms":1.7064,"p95_ms":4.136,"p99_ms":6.1116,"bulk_rounds":610,"aggregate_mbps":1337.78}
+{"experiment":"mixlast","version":"previous","pair":4,"samples":256,"workers":8,"bytes_each":65536,"p50_ms":1.6943,"p95_ms":4.442,"p99_ms":6.607,"bulk_rounds":628,"aggregate_mbps":1384.85}
+{"experiment":"mixlast","version":"previous","pair":5,"samples":256,"workers":8,"bytes_each":65536,"p50_ms":2.032,"p95_ms":4.2376,"p99_ms":5.6493,"bulk_rounds":638,"aggregate_mbps":1278.26}
+{"experiment":"mixlast","version":"previous","pair":6,"samples":256,"workers":8,"bytes_each":65536,"p50_ms":1.5798,"p95_ms":4.0625,"p99_ms":6.1335,"bulk_rounds":620,"aggregate_mbps":1399.19}
+{"experiment":"mixlast","version":"previous","pair":7,"samples":256,"workers":8,"bytes_each":65536,"p50_ms":1.59,"p95_ms":4.5948,"p99_ms":6.4514,"bulk_rounds":614,"aggregate_mbps":1383.22}
+{"experiment":"mixlast","version":"previous","pair":8,"samples":256,"workers":8,"bytes_each":65536,"p50_ms":1.7342,"p95_ms":4.2099,"p99_ms":5.928,"bulk_rounds":630,"aggregate_mbps":1373.57}
+{"experiment":"mixlast","version":"current","pair":1,"samples":256,"workers":8,"bytes_each":65536,"p50_ms":1.0024,"p95_ms":2.0069,"p99_ms":2.5141,"bulk_rounds":404,"aggregate_mbps":1840.83}
+{"experiment":"mixlast","version":"current","pair":2,"samples":256,"workers":8,"bytes_each":65536,"p50_ms":1.0054,"p95_ms":2.0074,"p99_ms":2.2738,"bulk_rounds":417,"aggregate_mbps":1787.21}
+{"experiment":"mixlast","version":"current","pair":3,"samples":256,"workers":8,"bytes_each":65536,"p50_ms":0.6777,"p95_ms":3.4059,"p99_ms":5.0418,"bulk_rounds":401,"aggregate_mbps":1752.83}
+{"experiment":"mixlast","version":"current","pair":4,"samples":256,"workers":8,"bytes_each":65536,"p50_ms":0.6815,"p95_ms":3.3437,"p99_ms":4.8884,"bulk_rounds":404,"aggregate_mbps":1764.67}
+{"experiment":"mixlast","version":"current","pair":5,"samples":256,"workers":8,"bytes_each":65536,"p50_ms":0.5306,"p95_ms":3.6848,"p99_ms":4.2212,"bulk_rounds":421,"aggregate_mbps":1728.97}
+{"experiment":"mixlast","version":"current","pair":6,"samples":256,"workers":8,"bytes_each":65536,"p50_ms":0.5473,"p95_ms":2.8751,"p99_ms":5.7029,"bulk_rounds":397,"aggregate_mbps":1883.43}
+{"experiment":"mixlast","version":"current","pair":7,"samples":256,"workers":8,"bytes_each":65536,"p50_ms":0.4203,"p95_ms":4.1139,"p99_ms":7.2824,"bulk_rounds":410,"aggregate_mbps":1800.72}
+{"experiment":"mixlast","version":"current","pair":8,"samples":256,"workers":8,"bytes_each":65536,"p50_ms":0.5436,"p95_ms":4.0982,"p99_ms":5.8431,"bulk_rounds":452,"aggregate_mbps":1894.12}

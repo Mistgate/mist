@@ -1,0 +1,16 @@
+ok  	github.com/mistgate/mistgate/internal/panel/store	2.556s
+ok  	github.com/mistgate/mistgate/internal/panel/subs	1.718s
+ok  	github.com/mistgate/mistgate/internal/panel/fleet	1.627s
+ok  	github.com/mistgate/mistgate/internal/node/agent	0.475s
+ok  	github.com/mistgate/mistgate/internal/node/egress	7.913s
+ok  	github.com/mistgate/mistgate/internal/node/mist	1.292s
+=== RUN   TestMistWindowsInterop
+=== RUN   TestMistWindowsInterop/legacy
+    mist_client_e2e_test.go:249: 2 devices, 2 TCP origins, 1 UDP origin, A to B resume, active revocation, stale credential rejected, peer alive, zero sessions
+=== RUN   TestMistWindowsInterop/registered
+    mist_client_e2e_test.go:249: 2 devices, 2 TCP origins, 1 UDP origin, A to B resume, active revocation, stale credential rejected, peer alive, zero sessions
+--- PASS: TestMistWindowsInterop (8.91s)
+    --- PASS: TestMistWindowsInterop/legacy (0.51s)
+    --- PASS: TestMistWindowsInterop/registered (1.30s)
+PASS
+ok  	github.com/mistgate/mistgate/internal/node/mist	9.110s

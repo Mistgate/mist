@@ -1,0 +1,130 @@
+{
+  "windows": {
+    "train_pairs": 64,
+    "holdout_pairs": 128,
+    "cutoff": 142.859375,
+    "mist_positive": {
+      "n": 128,
+      "positive": 60,
+      "pct": 46.875,
+      "wilson95_pct": [
+        38.4475,
+        55.4846
+      ]
+    },
+    "post_positive": {
+      "n": 128,
+      "positive": 28,
+      "pct": 21.875,
+      "wilson95_pct": [
+        15.5905,
+        29.7984
+      ]
+    },
+    "paired_extra_bytes_pct": {
+      "n": 128,
+      "median": 3.61792,
+      "ci95": [
+        3.56873,
+        3.7188
+      ],
+      "order": [
+        53,
+        76
+      ],
+      "nominal_coverage": 0.958362
+    },
+    "paired_extra_records": {
+      "n": 128,
+      "median": 39.0,
+      "ci95": [
+        35,
+        42
+      ],
+      "order": [
+        53,
+        76
+      ],
+      "nominal_coverage": 0.958362
+    },
+    "long": {
+      "app_bytes_one_way": 1233236,
+      "exchanges": 600,
+      "Post": {
+        "bytes": 2529924,
+        "records": 1685,
+        "elapsed_ms": 60000
+      },
+      "Mist": {
+        "bytes": 2759216,
+        "records": 5319,
+        "elapsed_ms": 60000
+      },
+      "extra_bytes_pct": 9.0632
+    }
+  },
+  "linux-wsl": {
+    "train_pairs": 64,
+    "holdout_pairs": 128,
+    "cutoff": 147.15625,
+    "mist_positive": {
+      "n": 128,
+      "positive": 61,
+      "pct": 47.6562,
+      "wilson95_pct": [
+        39.1989,
+        56.2502
+      ]
+    },
+    "post_positive": {
+      "n": 128,
+      "positive": 27,
+      "pct": 21.0938,
+      "wilson95_pct": [
+        14.9213,
+        28.9507
+      ]
+    },
+    "paired_extra_bytes_pct": {
+      "n": 128,
+      "median": 3.77016,
+      "ci95": [
+        3.7002,
+        3.87014
+      ],
+      "order": [
+        53,
+        76
+      ],
+      "nominal_coverage": 0.958362
+    },
+    "paired_extra_records": {
+      "n": 128,
+      "median": 46.0,
+      "ci95": [
+        42,
+        50
+      ],
+      "order": [
+        53,
+        76
+      ],
+      "nominal_coverage": 0.958362
+    },
+    "long": {
+      "app_bytes_one_way": 1233236,
+      "exchanges": 600,
+      "Post": {
+        "bytes": 2529946,
+        "records": 1686,
+        "elapsed_ms": 60000
+      },
+      "Mist": {
+        "bytes": 2763971,
+        "records": 5535,
+        "elapsed_ms": 60001
+      },
+      "extra_bytes_pct": 9.2502
+    }
+  }
+}

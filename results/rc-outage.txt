@@ -1,0 +1,12 @@
+# Windows
+return_B=true budget_ms=8000 observed_ms=3228 blocked_A=3 blocked_B=3 bytes_each=41088 origins_after=0 sessions_after=0 resumes=1
+return_B=false budget_ms=1500 observed_ms=2443 blocked_A=2 blocked_B=3 bytes_each=8192 origins_after=0 sessions_after=0 resumes=0
+return_B=true budget_ms=8000 observed_ms=3331 blocked_A=3 blocked_B=3 bytes_each=41088 origins_after=0 sessions_after=0 resumes=1
+return_B=false budget_ms=1500 observed_ms=2427 blocked_A=2 blocked_B=3 bytes_each=8192 origins_after=0 sessions_after=0 resumes=0
+return_B=true budget_ms=8000 observed_ms=3227 blocked_A=3 blocked_B=3 bytes_each=41088 origins_after=0 sessions_after=0 resumes=1
+return_B=false budget_ms=1500 observed_ms=2428 blocked_A=2 blocked_B=3 bytes_each=8192 origins_after=0 sessions_after=0 resumes=0
+return_B=true budget_ms=8000 observed_ms=3275 blocked_A=3 blocked_B=3 bytes_each=41088 origins_after=0 sessions_after=0 resumes=1
+return_B=false budget_ms=1500 observed_ms=2428 blocked_A=2 blocked_B=3 bytes_each=8192 origins_after=0 sessions_after=0 resumes=0
+# Linux race
+return_B=true budget_ms=8000 observed_ms=3297 blocked_A=3 blocked_B=3 bytes_each=41088 origins_after=0 sessions_after=0 resumes=1
+return_B=false budget_ms=1500 observed_ms=2428 blocked_A=2 blocked_B=3 bytes_each=8192 origins_after=0 sessions_after=0 resumes=0
