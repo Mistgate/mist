@@ -104,7 +104,9 @@ func controlWork(r frame.Record, st *Stream) bool {
 	case frame.Ack:
 		return st == nil || st.err != nil || r.Pos <= st.base
 	case frame.Window:
-		return st == nil || st.err != nil || r.Pos <= st.flow.txLimit
+		// An honest receiver grants at least a quarter of a window larger
+		// than the base. Tiny steps would make every WINDOW free work.
+		return st == nil || st.err != nil || r.Pos < st.flow.txLimit+uint64(st.s.params.base()/4)
 	default:
 		return true
 	}

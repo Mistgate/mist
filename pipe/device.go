@@ -7,6 +7,7 @@ import (
 	"encoding/binary"
 	"io"
 	"net/http"
+	"strconv"
 )
 
 const (
@@ -22,6 +23,10 @@ type Device struct {
 	ID         string
 	PrivateKey ed25519.PrivateKey
 }
+
+// String and GoString keep the private key out of logs and %v output.
+func (d Device) String() string   { return "device " + d.ID }
+func (d Device) GoString() string { return "pipe.Device{ID: " + strconv.Quote(d.ID) + "}" }
 
 // DialDevice requires device authentication, tlv-v1 and proof-v1. Failure
 // to negotiate any of these aborts the handshake before sending a signature.

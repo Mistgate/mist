@@ -244,7 +244,9 @@ func (s *state) nextRecord(l *link, enc *frame.Encoder) (r frame.Record, ok bool
 	// Alternate a busy FIFO of replies with new opens. Both classes
 	// must progress even with a peer continuously requesting PONGs.
 	s.controlRun = min(s.controlRun+1, controlBurst)
-	if len(l.pending) > 0 && (opening == nil || !s.lastReply) {
+	// A queued CLOSED frees a slot the peer still counts. An OPEN sent
+	// before it can be refused with Capacity on a full session.
+	if len(l.pending) > 0 && (opening == nil || !s.lastReply || slices.ContainsFunc(l.pending, isClosed)) {
 		s.lastReply = true
 		r = l.pending[0]
 		if len(l.pending) == 1 {
@@ -267,6 +269,8 @@ func (s *state) nextRecord(l *link, enc *frame.Encoder) (r frame.Record, ok bool
 	s.controlRun, s.packetRun = 0, 0
 	return r, true
 }
+
+func isClosed(r frame.Record) bool { return r.Kind == frame.Closed }
 
 // Called with s.mu held. Keep normal round-robin turns for TCP (including
 // ACK/WINDOW and FIN) and RESET of either stream type.

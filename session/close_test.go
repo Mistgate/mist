@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/mistgate/mist/frame"
+	"slices"
 )
 
 func closePair(t *testing.T, idle time.Duration) (*Client, *Stream, net.Conn) {
@@ -339,4 +340,25 @@ func TestF5CloseNeedsCurrentFIN(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
+}
+
+// After a peer RESET the slot is free here but not at the peer until it reads
+// CLOSED. A new OPEN must not overtake that CLOSED.
+func TestClosedGoesBeforeNextOpen(t *testing.T) {
+	s, _ := flowFixture(t, false)
+	defer s.cancel()
+	for _, r := range []frame.Record{{Epoch: 1, Kind: frame.Ping, Pos: 7}, {Epoch: 1, Kind: frame.Reset, ID: 1, Pos: frame.Capacity}} {
+		if err := s.apply(s.link, r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.create(3, "tcp", "example.test:80", nil)
+	var kinds []frame.Kind
+	for range 3 {
+		r, _ := s.next(s.link)
+		kinds = append(kinds, r.Kind)
+	}
+	if !slices.Equal(kinds, []frame.Kind{frame.Pong, frame.Closed, frame.Open}) {
+		t.Fatalf("order %v", kinds)
+	}
 }
