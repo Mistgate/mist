@@ -45,9 +45,9 @@ func TestF5ShortPriorityIsBounded(t *testing.T) {
 			cursor = s.rr
 		}
 	}
-	for _, id := range s.order[1:7] {
-		if s.streams[id].sentHigh == 0 {
-			t.Fatal("starved TCP stream", id)
+	for _, st := range s.order[1:7] {
+		if st.sentHigh == 0 {
+			t.Fatal("starved TCP stream", st.id)
 		}
 	}
 }

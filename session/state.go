@@ -75,7 +75,7 @@ type state struct {
 	params                       settings
 	protected, device, confirmed bool
 	streams                      map[uint32]*Stream
-	order                        []uint32
+	order                        []*Stream // by ID; the scheduler walks it for every frame
 	high                         uint32
 	rr                           int
 	lastPacket, lastShort        uint32
@@ -88,7 +88,7 @@ type state struct {
 	err                          error
 	closing                      bool
 	exit                         *Server
-	owner                        string
+	owner, group                 string
 }
 
 func newState(parent context.Context) *state {
@@ -113,6 +113,9 @@ func (s *state) stop(err error) {
 	s.cancel()
 	for _, st := range s.streams {
 		st.fail(err)
+	}
+	if s.exit != nil {
+		s.exit.giveStreams(s, len(s.streams))
 	}
 	clear(s.streams)
 	s.order = nil
@@ -168,7 +171,10 @@ func (s *state) attachLocked(l *link, first bool) bool {
 func (s *state) remove(st *Stream, err error) {
 	st.fail(err)
 	delete(s.streams, st.id)
-	i := slices.Index(s.order, st.id)
+	if s.exit != nil {
+		s.exit.giveStreams(s, 1)
+	}
+	i := slices.Index(s.order, st)
 	if i >= 0 {
 		s.order = slices.Delete(s.order, i, i+1)
 	}
@@ -195,10 +201,9 @@ func (s *state) nextRecord(l *link, enc *frame.Encoder) (r frame.Record, ok bool
 	if s.closing {
 		// IDs increase and no new stream can open during Close. Flush at
 		// most one ACK per stream so concurrent reads cannot postpone BYE.
-		for _, id := range s.order {
-			st := s.streams[id]
-			if id > l.closeThrough && st.wantAck && !st.resetSent {
-				l.closeThrough = id
+		for _, st := range s.order {
+			if st.id > l.closeThrough && st.wantAck && !st.resetSent {
+				l.closeThrough = st.id
 				return st.ack(), true
 			}
 		}
@@ -216,8 +221,7 @@ func (s *state) nextRecord(l *link, enc *frame.Encoder) (r frame.Record, ok bool
 	// streams separately so one busy socket cannot monopolize priority.
 	var opening, packet, short *Stream
 	var now time.Time
-	for _, id := range s.order {
-		st := s.streams[id]
+	for _, st := range s.order {
 		if len(st.out) > 0 {
 			if now.IsZero() {
 				now = time.Now()
@@ -234,10 +238,10 @@ func (s *state) nextRecord(l *link, enc *frame.Encoder) (r frame.Record, ok bool
 		// ordinary turns. Rotate across request streams independently.
 		if s.shortGap == 0 && st.opened && st.target.network == "tcp" && st.err == nil && st.send.Len() <= 1024 &&
 			st.cursor-st.base < uint64(min(st.send.Len(), st.sendAllowance())) &&
-			(short == nil || short.id <= s.lastShort && id > s.lastShort) {
+			(short == nil || short.id <= s.lastShort && st.id > s.lastShort) {
 			short = st
 		}
-		if len(st.out) > 0 && st.opened && (packet == nil || packet.id <= s.lastPacket && id > s.lastPacket) {
+		if len(st.out) > 0 && st.opened && (packet == nil || packet.id <= s.lastPacket && st.id > s.lastPacket) {
 			packet = st
 		}
 	}
@@ -293,7 +297,7 @@ func (s *state) nextPayload(packet, short *Stream, enc *frame.Encoder) frame.Rec
 		s.shortGap = max(0, s.shortGap-1)
 		for range s.order {
 			s.rr = (s.rr + 1) % len(s.order)
-			st := s.streams[s.order[s.rr]]
+			st := s.order[s.rr]
 			if len(st.out) != 0 {
 				continue // datagrams use their own cursor
 			}
@@ -405,7 +409,7 @@ func (s *state) apply(l *link, r frame.Record) error {
 			return reply(frame.Reset, frame.Expired)
 		}
 		s.high = r.ID
-		if len(s.streams) >= s.params.limit() || !s.exit.dials.Allow(s.owner) {
+		if len(s.streams) >= s.params.limit() || !s.exit.dials.Allow(s.owner) || !s.exit.takeStream(s) {
 			return reply(frame.Reset, frame.Capacity)
 		}
 		st = s.create(r.ID, n, a, r.Body)

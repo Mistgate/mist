@@ -3,6 +3,7 @@ package session
 import (
 	"context"
 	"errors"
+	"io"
 	"net"
 	"sync/atomic"
 	"testing"
@@ -205,6 +206,69 @@ func TestTinyWindowStepsSpendControlBudget(t *testing.T) {
 		}
 		if err := grants("honest", 0, 5); err != nil {
 			t.Fatalf("real grants throttled: %v", err)
+		}
+	})
+}
+
+// A larger session must not multiply what one device or account can hold.
+func TestStreamsPerDevice(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := NewServer(ServerConfig{MaxStreams: 4, Limits: Limits{
+			Streams: 6, StreamsPerGroup: 9, Group: func(owner string) string { return owner[:1] },
+		}, Dial: func(context.Context, string, string, string) (net.Conn, error) {
+			a, b := net.Pipe()
+			go func() { defer b.Close(); io.Copy(io.Discard, b) }()
+			return a, nil
+		}})
+		defer srv.Close()
+		connect := func(owner string) *Client {
+			c, err := ConnectWith(t.Context(), []Path{{Name: "A", Open: func(context.Context) (io.ReadWriteCloser, error) {
+				a, b := net.Pipe()
+				go srv.Serve(context.Background(), owner, settingsConn{b})
+				return settingsConn{a}, nil
+			}}}, Options{Stall: time.Hour})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return c
+		}
+		open := func(c *Client, want int) (last net.Conn) {
+			t.Helper()
+			for n := 0; ; n++ {
+				conn, err := c.DialContext(t.Context(), "tcp", "echo.test:443")
+				if err == nil {
+					last = conn
+					continue
+				}
+				if !errors.Is(err, ErrCapacity) || n != want {
+					t.Fatalf("opened %d, want %d: %v", n, want, err)
+				}
+				return last
+			}
+		}
+		first, second := connect("a1"), connect("a1")
+		sibling, other := connect("a2"), connect("b1")
+		conn := open(first, 4)
+		open(second, 2)
+		open(sibling, 3)
+		open(other, 4)
+
+		conn.Close()
+		synctest.Wait()
+		open(second, 1)
+		open(sibling, 0)
+
+		// A closed session returns every place it held.
+		first.Close()
+		synctest.Wait()
+		open(second, 1)
+		open(sibling, 1)
+		second.Close()
+		sibling.Close()
+		other.Close()
+		synctest.Wait()
+		if len(srv.streams.device) != 0 || len(srv.streams.groups) != 0 {
+			t.Fatalf("leaked places: %v, %v", srv.streams.device, srv.streams.groups)
 		}
 	})
 }

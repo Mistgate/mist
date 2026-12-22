@@ -36,7 +36,9 @@ type ServerConfig struct {
 	CheckAccess               func(ctx context.Context, principal string) error
 	MaxSessions, PerPrincipal int
 	// MaxStreams limits active and closing streams per session. A nonpositive
-	// value uses DefaultMaxStreams. A legacy peer allows at most StreamLimit.
+	// value uses DefaultMaxStreams, a larger one is cut to MaxStreamLimit. A
+	// client gets more than the default only if it asks for it. A legacy peer
+	// allows at most StreamLimit. Even an idle stream costs the exit up to 65 KiB.
 	MaxStreams int
 	// MaxAge is a hard limit from START (default 24h). RESUME does not
 	// extend it. Expiry closes all streams without a renewal or warning.
@@ -55,6 +57,7 @@ type entry struct {
 }
 type Server struct {
 	dials, controls *limit.Table[string]
+	streams         streamCount
 	cfg             ServerConfig
 	mu              sync.Mutex
 	live            map[ticket]*entry
@@ -81,7 +84,7 @@ func NewServer(cfg ServerConfig) *Server {
 	if cfg.Stall < 30*time.Millisecond {
 		cfg.Stall = 15 * time.Second
 	}
-	s := &Server{cfg: cfg, live: make(map[ticket]*entry)}
+	s := &Server{cfg: cfg, live: make(map[ticket]*entry), streams: streamCount{device: make(map[string]int), groups: make(map[string]int)}}
 	s.initLimits()
 	return s
 }
@@ -192,7 +195,7 @@ func (s *Server) claim(id ticket, owner string, kind frame.Kind, l *link, q proo
 			return nil, nil, frame.Capacity
 		}
 		st := newState(context.Background())
-		st.owner = owner
+		st.owner, st.group = owner, group
 		st.exit = s
 		e = &entry{st: st, proof: initial, group: group}
 		s.live[id] = e

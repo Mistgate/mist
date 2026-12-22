@@ -2,16 +2,23 @@ package session
 
 import (
 	"bytes"
+	"sync"
 
 	"github.com/mistgate/mist/frame"
 	"github.com/mistgate/mist/internal/limit"
 )
 
 // Limits apply to the authenticated principal across every session and
-// reconnect on one Server. Nonpositive values use bounded defaults.
+// reconnect on one Server. Nonpositive values use bounded defaults. The four
+// rate defaults below grow in proportion to ServerConfig.MaxStreams above 64.
 type Limits struct {
 	DialRate, DialBurst       int // new origin connections per second and burst (20, 128)
 	ControlRate, ControlBurst int // control tokens per second and burst (200, 2048)
+	// Streams and StreamsPerGroup bound one device and one group across their
+	// sessions. The defaults are 64 per session allowed by PerPrincipal (512)
+	// and PerGroup, or MaxStreams if that is larger. A bigger session limit
+	// does not by itself let a device or an account take more of the exit.
+	Streams, StreamsPerGroup int
 	// Group maps a device to its account. Called outside locks before
 	// admission. If nil, each device is its own group. Empty denies access.
 	Group    func(principal string) string
@@ -25,22 +32,31 @@ type Limits struct {
 
 func (s *Server) initLimits() {
 	c := &s.cfg.Limits
+	// A larger session must be able to open and replay all of its streams.
+	streams := localSettings(s.cfg.MaxStreams, true, false).limit()
+	scale := (streams + DefaultMaxStreams - 1) / DefaultMaxStreams
 	if c.DialRate <= 0 {
-		c.DialRate = 20
+		c.DialRate = 20 * scale
 	}
 	if c.DialBurst <= 0 {
-		c.DialBurst = 128
+		c.DialBurst = 128 * scale
 	}
 	if c.ControlRate <= 0 {
-		c.ControlRate = 200
+		c.ControlRate = 200 * scale
 	}
 	if c.ControlBurst <= 0 {
 		// A full device can re-announce every active stream and repeat
 		// its ACKs on B without receiving any intervening time credit.
-		c.ControlBurst = 4 * 8 * DefaultMaxStreams
+		c.ControlBurst = 4 * 8 * DefaultMaxStreams * scale
+	}
+	if c.Streams <= 0 {
+		c.Streams = max(s.cfg.PerPrincipal*DefaultMaxStreams, streams)
 	}
 	if c.PerGroup <= 0 {
 		c.PerGroup = s.cfg.MaxSessions
+	}
+	if c.StreamsPerGroup <= 0 {
+		c.StreamsPerGroup = max(c.PerGroup*DefaultMaxStreams, streams)
 	}
 	if c.Reserved <= 0 {
 		c.Reserved = s.cfg.MaxSessions / 8
@@ -56,6 +72,37 @@ func (s *Server) initLimits() {
 	n := max(4096, s.cfg.MaxSessions)
 	s.dials = limit.New[string](c.DialRate, c.DialBurst, n)
 	s.controls = limit.New[string](c.ControlRate, c.ControlBurst, n)
+}
+
+// Open streams across sessions. The lock is a leaf: it is taken under a
+// session lock and never holds another one.
+type streamCount struct {
+	mu             sync.Mutex
+	device, groups map[string]int
+}
+
+func (s *Server) takeStream(st *state) bool {
+	c := &s.streams
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.device[st.owner] >= s.cfg.Limits.Streams || c.groups[st.group] >= s.cfg.Limits.StreamsPerGroup {
+		return false
+	}
+	c.device[st.owner]++
+	c.groups[st.group]++
+	return true
+}
+
+func (s *Server) giveStreams(st *state, n int) {
+	c := &s.streams
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.device[st.owner] -= n; c.device[st.owner] <= 0 {
+		delete(c.device, st.owner)
+	}
+	if c.groups[st.group] -= n; c.groups[st.group] <= 0 {
+		delete(c.groups, st.group)
+	}
 }
 
 // Caller holds the registry lock. Reattaching an existing session never
