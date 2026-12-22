@@ -409,7 +409,7 @@ func (s *state) apply(l *link, r frame.Record) error {
 			return reply(frame.Reset, frame.Expired)
 		}
 		s.high = r.ID
-		if len(s.streams) >= s.params.limit() || !s.exit.dials.Allow(s.owner) || !s.exit.takeStream(s) {
+		if len(s.streams) >= s.params.limit() || !s.exit.takeStream(s) {
 			return reply(frame.Reset, frame.Capacity)
 		}
 		st = s.create(r.ID, n, a, r.Body)

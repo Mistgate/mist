@@ -22,7 +22,8 @@ type Limits struct {
 	// ExtraStreams bounds the streams above 64 in every session of the
 	// Server together (1024). One group gets at most half of them. The first
 	// 64 streams of a session never draw on it, so an ordinary client does
-	// not notice when it runs out. Allow 128 KiB of memory for each.
+	// not notice when it runs out. Allow 128 KiB of memory for each. This is
+	// not a bound on the memory of the first 64 streams of every session.
 	ExtraStreams int
 	// Group maps a device to its account. Called outside locks before
 	// admission. If nil, each device is its own group. Empty denies access.
@@ -82,8 +83,8 @@ func (s *Server) initLimits() {
 	s.controls = limit.New[string](c.ControlRate, c.ControlBurst, n)
 }
 
-// Open streams across sessions. The lock is a leaf: it is taken under a
-// session lock and never holds another one.
+// Open streams across sessions. The lock is taken under a session lock and
+// holds only that of the dial table, which is a leaf.
 type streamCount struct {
 	mu             sync.Mutex
 	device, groups map[string]int
@@ -101,11 +102,16 @@ func (s *Server) takeStream(st *state) bool {
 	if c.device[st.owner] >= s.cfg.Limits.Streams || c.groups[st.group] >= s.cfg.Limits.StreamsPerGroup {
 		return false
 	}
-	if len(st.streams) >= DefaultMaxStreams {
-		pool := s.cfg.Limits.ExtraStreams
-		if c.extra >= pool || c.groupExtra[st.group] >= (pool+1)/2 {
-			return false
-		}
+	pool := s.cfg.Limits.ExtraStreams
+	extra := len(st.streams) >= DefaultMaxStreams
+	if extra && (c.extra >= pool || c.groupExtra[st.group] >= (pool+1)/2) {
+		return false
+	}
+	// Last, so that a client waiting for a free place keeps its dial budget.
+	if !s.dials.Allow(st.owner) {
+		return false
+	}
+	if extra {
 		c.extra++
 		c.groupExtra[st.group]++
 	}

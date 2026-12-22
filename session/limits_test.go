@@ -300,10 +300,14 @@ func TestExtraStreamsAreShared(t *testing.T) {
 		openAll(t, late, 64)
 		openAll(t, ordinary, 64)
 
+		// Refusals do not use up the dial budget of the device.
+		for range 600 {
+			openAll(t, sibling, 0)
+		}
+
 		conn.Close()
 		synctest.Wait()
 		openAll(t, sibling, 1)
-
 		other.Close()
 		synctest.Wait()
 		openAll(t, late, 50)
