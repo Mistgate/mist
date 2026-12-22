@@ -2,6 +2,7 @@ package session
 
 import (
 	"bytes"
+	"sync"
 
 	"github.com/mistgate/mist/frame"
 	"github.com/mistgate/mist/internal/limit"
@@ -13,6 +14,10 @@ import (
 type Limits struct {
 	DialRate, DialBurst       int // new origin connections per second and burst (20, 128)
 	ControlRate, ControlBurst int // control tokens per second and burst (200, 2048)
+	// Streams bounds one device across all of its sessions. The default is
+	// 64 per allowed session (512), or MaxStreams if that is larger. A bigger
+	// session limit alone does not let one device take more of the exit.
+	Streams int
 	// Group maps a device to its account. Called outside locks before
 	// admission. If nil, each device is its own group. Empty denies access.
 	Group    func(principal string) string
@@ -43,6 +48,9 @@ func (s *Server) initLimits() {
 		// its ACKs on B without receiving any intervening time credit.
 		c.ControlBurst = 4 * 8 * DefaultMaxStreams * scale
 	}
+	if c.Streams <= 0 {
+		c.Streams = max(s.cfg.PerPrincipal*DefaultMaxStreams, streams)
+	}
 	if c.PerGroup <= 0 {
 		c.PerGroup = s.cfg.MaxSessions
 	}
@@ -60,6 +68,31 @@ func (s *Server) initLimits() {
 	n := max(4096, s.cfg.MaxSessions)
 	s.dials = limit.New[string](c.DialRate, c.DialBurst, n)
 	s.controls = limit.New[string](c.ControlRate, c.ControlBurst, n)
+}
+
+// Streams of one device across its sessions. The lock is a leaf: it is taken
+// under a session lock and never holds another one.
+type streamCount struct {
+	mu   sync.Mutex
+	open map[string]int
+}
+
+func (c *streamCount) take(owner string, limit int) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.open[owner] >= limit {
+		return false
+	}
+	c.open[owner]++
+	return true
+}
+
+func (c *streamCount) give(owner string, n int) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.open[owner] -= n; c.open[owner] <= 0 {
+		delete(c.open, owner)
+	}
 }
 
 // Caller holds the registry lock. Reattaching an existing session never

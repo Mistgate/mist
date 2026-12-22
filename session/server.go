@@ -57,6 +57,7 @@ type entry struct {
 }
 type Server struct {
 	dials, controls *limit.Table[string]
+	streams         streamCount
 	cfg             ServerConfig
 	mu              sync.Mutex
 	live            map[ticket]*entry
@@ -83,7 +84,7 @@ func NewServer(cfg ServerConfig) *Server {
 	if cfg.Stall < 30*time.Millisecond {
 		cfg.Stall = 15 * time.Second
 	}
-	s := &Server{cfg: cfg, live: make(map[ticket]*entry)}
+	s := &Server{cfg: cfg, live: make(map[ticket]*entry), streams: streamCount{open: make(map[string]int)}}
 	s.initLimits()
 	return s
 }

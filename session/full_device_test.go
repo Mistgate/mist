@@ -11,7 +11,8 @@ import (
 	"time"
 )
 
-// Eight independent sessions from one device may lose a common uplink.
+// All sessions of one device, with 512 streams between them, may lose a common
+// uplink.
 // Keep B blocked until all sessions have detached, then exercise the entire
 // OPEN/ACK replay burst without advancing the simulated clock.
 func TestFullDeviceRecovery(t *testing.T) {
@@ -30,6 +31,7 @@ func fullDeviceRecovery(t *testing.T, limit int) {
 			return a, nil
 		}})
 		defer srv.Close()
+		sessions := 512 / limit
 		release := make(chan struct{})
 		var clients []*Client
 		var streams []net.Conn
@@ -58,7 +60,7 @@ func fullDeviceRecovery(t *testing.T, limit int) {
 				t.Fatalf("payload: %v", err)
 			}
 		}
-		for i := range 8 {
+		for i := range sessions {
 			// Give a normal browser startup enough time to replenish its dial budget.
 			if i > 0 {
 				time.Sleep(4 * time.Second)
@@ -86,7 +88,7 @@ func fullDeviceRecovery(t *testing.T, limit int) {
 			l.Close()
 		}
 		synctest.Wait()
-		if n := srv.Counts()["device"]; n != 8 {
+		if n := srv.Counts()["device"]; n != sessions {
 			t.Fatalf("retained %d sessions", n)
 		}
 		close(release)
@@ -99,7 +101,7 @@ func fullDeviceRecovery(t *testing.T, limit int) {
 		for i, conn := range streams {
 			echoByte(conn, byte(i))
 		}
-		if int(hits.Load()) != 8*limit {
+		if hits.Load() != 512 {
 			t.Fatalf("origin dials %d", hits.Load())
 		}
 		for _, c := range clients {
