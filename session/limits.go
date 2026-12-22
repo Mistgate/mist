@@ -19,6 +19,11 @@ type Limits struct {
 	// and PerGroup, or MaxStreams if that is larger. A bigger session limit
 	// does not by itself let a device or an account take more of the exit.
 	Streams, StreamsPerGroup int
+	// ExtraStreams bounds the streams above 64 in every session of the
+	// Server together (1024). One group gets at most half of them. The first
+	// 64 streams of a session never draw on it, so an ordinary client does
+	// not notice when it runs out. Allow 128 KiB of memory for each.
+	ExtraStreams int
 	// Group maps a device to its account. Called outside locks before
 	// admission. If nil, each device is its own group. Empty denies access.
 	Group    func(principal string) string
@@ -58,6 +63,9 @@ func (s *Server) initLimits() {
 	if c.StreamsPerGroup <= 0 {
 		c.StreamsPerGroup = max(c.PerGroup*DefaultMaxStreams, streams)
 	}
+	if c.ExtraStreams <= 0 {
+		c.ExtraStreams = 1024
+	}
 	if c.Reserved <= 0 {
 		c.Reserved = s.cfg.MaxSessions / 8
 	}
@@ -79,8 +87,13 @@ func (s *Server) initLimits() {
 type streamCount struct {
 	mu             sync.Mutex
 	device, groups map[string]int
+	extra          int // streams above the default in their session
+	groupExtra     map[string]int
 }
 
+func extraStreams(n int) int { return max(0, n-DefaultMaxStreams) }
+
+// Caller holds the lock of the session, which has not added the stream yet.
 func (s *Server) takeStream(st *state) bool {
 	c := &s.streams
 	c.mu.Lock()
@@ -88,15 +101,30 @@ func (s *Server) takeStream(st *state) bool {
 	if c.device[st.owner] >= s.cfg.Limits.Streams || c.groups[st.group] >= s.cfg.Limits.StreamsPerGroup {
 		return false
 	}
+	if len(st.streams) >= DefaultMaxStreams {
+		pool := s.cfg.Limits.ExtraStreams
+		if c.extra >= pool || c.groupExtra[st.group] >= (pool+1)/2 {
+			return false
+		}
+		c.extra++
+		c.groupExtra[st.group]++
+	}
 	c.device[st.owner]++
 	c.groups[st.group]++
 	return true
 }
 
+// Caller holds the lock of the session, which has not dropped them yet.
 func (s *Server) giveStreams(st *state, n int) {
 	c := &s.streams
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if extra := extraStreams(len(st.streams)) - extraStreams(len(st.streams)-n); extra > 0 {
+		c.extra -= extra
+		if c.groupExtra[st.group] -= extra; c.groupExtra[st.group] <= 0 {
+			delete(c.groupExtra, st.group)
+		}
+	}
 	if c.device[st.owner] -= n; c.device[st.owner] <= 0 {
 		delete(c.device, st.owner)
 	}

@@ -170,10 +170,10 @@ func (s *state) attachLocked(l *link, first bool) bool {
 }
 func (s *state) remove(st *Stream, err error) {
 	st.fail(err)
-	delete(s.streams, st.id)
 	if s.exit != nil {
 		s.exit.giveStreams(s, 1)
 	}
+	delete(s.streams, st.id)
 	i := slices.Index(s.order, st)
 	if i >= 0 {
 		s.order = slices.Delete(s.order, i, i+1)

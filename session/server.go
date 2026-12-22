@@ -84,7 +84,7 @@ func NewServer(cfg ServerConfig) *Server {
 	if cfg.Stall < 30*time.Millisecond {
 		cfg.Stall = 15 * time.Second
 	}
-	s := &Server{cfg: cfg, live: make(map[ticket]*entry), streams: streamCount{device: make(map[string]int), groups: make(map[string]int)}}
+	s := &Server{cfg: cfg, live: make(map[ticket]*entry), streams: streamCount{device: make(map[string]int), groups: make(map[string]int), groupExtra: make(map[string]int)}}
 	s.initLimits()
 	return s
 }
