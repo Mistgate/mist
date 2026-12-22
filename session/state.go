@@ -88,7 +88,7 @@ type state struct {
 	err                          error
 	closing                      bool
 	exit                         *Server
-	owner                        string
+	owner, group                 string
 }
 
 func newState(parent context.Context) *state {
@@ -115,7 +115,7 @@ func (s *state) stop(err error) {
 		st.fail(err)
 	}
 	if s.exit != nil {
-		s.exit.streams.give(s.owner, len(s.streams))
+		s.exit.giveStreams(s, len(s.streams))
 	}
 	clear(s.streams)
 	s.order = nil
@@ -172,7 +172,7 @@ func (s *state) remove(st *Stream, err error) {
 	st.fail(err)
 	delete(s.streams, st.id)
 	if s.exit != nil {
-		s.exit.streams.give(s.owner, 1)
+		s.exit.giveStreams(s, 1)
 	}
 	i := slices.Index(s.order, st)
 	if i >= 0 {
@@ -409,8 +409,7 @@ func (s *state) apply(l *link, r frame.Record) error {
 			return reply(frame.Reset, frame.Expired)
 		}
 		s.high = r.ID
-		if len(s.streams) >= s.params.limit() || !s.exit.dials.Allow(s.owner) ||
-			!s.exit.streams.take(s.owner, s.exit.cfg.Limits.Streams) {
+		if len(s.streams) >= s.params.limit() || !s.exit.dials.Allow(s.owner) || !s.exit.takeStream(s) {
 			return reply(frame.Reset, frame.Capacity)
 		}
 		st = s.create(r.ID, n, a, r.Body)

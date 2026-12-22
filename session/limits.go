@@ -14,10 +14,11 @@ import (
 type Limits struct {
 	DialRate, DialBurst       int // new origin connections per second and burst (20, 128)
 	ControlRate, ControlBurst int // control tokens per second and burst (200, 2048)
-	// Streams bounds one device across all of its sessions. The default is
-	// 64 per allowed session (512), or MaxStreams if that is larger. A bigger
-	// session limit alone does not let one device take more of the exit.
-	Streams int
+	// Streams and StreamsPerGroup bound one device and one group across their
+	// sessions. The defaults are 64 per session allowed by PerPrincipal (512)
+	// and PerGroup, or MaxStreams if that is larger. A bigger session limit
+	// does not by itself let a device or an account take more of the exit.
+	Streams, StreamsPerGroup int
 	// Group maps a device to its account. Called outside locks before
 	// admission. If nil, each device is its own group. Empty denies access.
 	Group    func(principal string) string
@@ -54,6 +55,9 @@ func (s *Server) initLimits() {
 	if c.PerGroup <= 0 {
 		c.PerGroup = s.cfg.MaxSessions
 	}
+	if c.StreamsPerGroup <= 0 {
+		c.StreamsPerGroup = max(c.PerGroup*DefaultMaxStreams, streams)
+	}
 	if c.Reserved <= 0 {
 		c.Reserved = s.cfg.MaxSessions / 8
 	}
@@ -70,28 +74,34 @@ func (s *Server) initLimits() {
 	s.controls = limit.New[string](c.ControlRate, c.ControlBurst, n)
 }
 
-// Streams of one device across its sessions. The lock is a leaf: it is taken
-// under a session lock and never holds another one.
+// Open streams across sessions. The lock is a leaf: it is taken under a
+// session lock and never holds another one.
 type streamCount struct {
-	mu   sync.Mutex
-	open map[string]int
+	mu             sync.Mutex
+	device, groups map[string]int
 }
 
-func (c *streamCount) take(owner string, limit int) bool {
+func (s *Server) takeStream(st *state) bool {
+	c := &s.streams
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.open[owner] >= limit {
+	if c.device[st.owner] >= s.cfg.Limits.Streams || c.groups[st.group] >= s.cfg.Limits.StreamsPerGroup {
 		return false
 	}
-	c.open[owner]++
+	c.device[st.owner]++
+	c.groups[st.group]++
 	return true
 }
 
-func (c *streamCount) give(owner string, n int) {
+func (s *Server) giveStreams(st *state, n int) {
+	c := &s.streams
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.open[owner] -= n; c.open[owner] <= 0 {
-		delete(c.open, owner)
+	if c.device[st.owner] -= n; c.device[st.owner] <= 0 {
+		delete(c.device, st.owner)
+	}
+	if c.groups[st.group] -= n; c.groups[st.group] <= 0 {
+		delete(c.groups, st.group)
 	}
 }
 

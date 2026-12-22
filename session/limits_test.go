@@ -210,10 +210,12 @@ func TestTinyWindowStepsSpendControlBudget(t *testing.T) {
 	})
 }
 
-// A larger session must not multiply what one device can hold on the exit.
+// A larger session must not multiply what one device or account can hold.
 func TestStreamsPerDevice(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		srv := NewServer(ServerConfig{MaxStreams: 4, Limits: Limits{Streams: 6}, Dial: func(context.Context, string, string, string) (net.Conn, error) {
+		srv := NewServer(ServerConfig{MaxStreams: 4, Limits: Limits{
+			Streams: 6, StreamsPerGroup: 9, Group: func(owner string) string { return owner[:1] },
+		}, Dial: func(context.Context, string, string, string) (net.Conn, error) {
 			a, b := net.Pipe()
 			go func() { defer b.Close(); io.Copy(io.Discard, b) }()
 			return a, nil
@@ -244,24 +246,29 @@ func TestStreamsPerDevice(t *testing.T) {
 				return last
 			}
 		}
-		first, second, other := connect("device"), connect("device"), connect("other")
+		first, second := connect("a1"), connect("a1")
+		sibling, other := connect("a2"), connect("b1")
 		conn := open(first, 4)
 		open(second, 2)
+		open(sibling, 3)
 		open(other, 4)
 
 		conn.Close()
 		synctest.Wait()
 		open(second, 1)
+		open(sibling, 0)
 
 		// A closed session returns every place it held.
 		first.Close()
 		synctest.Wait()
 		open(second, 1)
+		open(sibling, 1)
 		second.Close()
+		sibling.Close()
 		other.Close()
 		synctest.Wait()
-		if len(srv.streams.open) != 0 {
-			t.Fatalf("leaked places: %v", srv.streams.open)
+		if len(srv.streams.device) != 0 || len(srv.streams.groups) != 0 {
+			t.Fatalf("leaked places: %v, %v", srv.streams.device, srv.streams.groups)
 		}
 	})
 }

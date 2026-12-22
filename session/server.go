@@ -84,7 +84,7 @@ func NewServer(cfg ServerConfig) *Server {
 	if cfg.Stall < 30*time.Millisecond {
 		cfg.Stall = 15 * time.Second
 	}
-	s := &Server{cfg: cfg, live: make(map[ticket]*entry), streams: streamCount{open: make(map[string]int)}}
+	s := &Server{cfg: cfg, live: make(map[ticket]*entry), streams: streamCount{device: make(map[string]int), groups: make(map[string]int)}}
 	s.initLimits()
 	return s
 }
@@ -195,7 +195,7 @@ func (s *Server) claim(id ticket, owner string, kind frame.Kind, l *link, q proo
 			return nil, nil, frame.Capacity
 		}
 		st := newState(context.Background())
-		st.owner = owner
+		st.owner, st.group = owner, group
 		st.exit = s
 		e = &entry{st: st, proof: initial, group: group}
 		s.live[id] = e
