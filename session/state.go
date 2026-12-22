@@ -170,10 +170,10 @@ func (s *state) attachLocked(l *link, first bool) bool {
 }
 func (s *state) remove(st *Stream, err error) {
 	st.fail(err)
-	delete(s.streams, st.id)
 	if s.exit != nil {
 		s.exit.giveStreams(s, 1)
 	}
+	delete(s.streams, st.id)
 	i := slices.Index(s.order, st)
 	if i >= 0 {
 		s.order = slices.Delete(s.order, i, i+1)
@@ -409,7 +409,7 @@ func (s *state) apply(l *link, r frame.Record) error {
 			return reply(frame.Reset, frame.Expired)
 		}
 		s.high = r.ID
-		if len(s.streams) >= s.params.limit() || !s.exit.dials.Allow(s.owner) || !s.exit.takeStream(s) {
+		if len(s.streams) >= s.params.limit() || !s.exit.takeStream(s) {
 			return reply(frame.Reset, frame.Capacity)
 		}
 		st = s.create(r.ID, n, a, r.Body)

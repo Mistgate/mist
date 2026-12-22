@@ -210,65 +210,107 @@ func TestTinyWindowStepsSpendControlBudget(t *testing.T) {
 	})
 }
 
+func discardServer(streams int, limits Limits) *Server {
+	limits.Group = func(owner string) string { return owner[:1] }
+	return NewServer(ServerConfig{MaxStreams: streams, Limits: limits, Dial: func(context.Context, string, string, string) (net.Conn, error) {
+		a, b := net.Pipe()
+		go func() { defer b.Close(); io.Copy(io.Discard, b) }()
+		return a, nil
+	}})
+}
+
+func connectAs(t *testing.T, srv *Server, owner string, streams int) *Client {
+	t.Helper()
+	c, err := ConnectWith(t.Context(), []Path{{Name: "A", Open: func(context.Context) (io.ReadWriteCloser, error) {
+		a, b := net.Pipe()
+		go srv.Serve(context.Background(), owner, settingsConn{b})
+		return settingsConn{a}, nil
+	}}}, Options{Stall: time.Hour, MaxStreams: streams})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+// openAll opens streams until one is refused and returns the last one.
+func openAll(t *testing.T, c *Client, want int) (last net.Conn) {
+	t.Helper()
+	for n := 0; ; n++ {
+		conn, err := c.DialContext(t.Context(), "tcp", "echo.test:443")
+		if err == nil {
+			last = conn
+			continue
+		}
+		if !errors.Is(err, ErrCapacity) || n != want {
+			t.Fatalf("opened %d, want %d: %v", n, want, err)
+		}
+		return last
+	}
+}
+
+func closeAll(t *testing.T, srv *Server, clients ...*Client) {
+	t.Helper()
+	for _, c := range clients {
+		c.Close()
+	}
+	synctest.Wait()
+	if c := &srv.streams; len(c.device)+len(c.groups)+len(c.groupExtra)+c.extra != 0 {
+		t.Fatalf("leaked places: %v, %v, %v, %d", c.device, c.groups, c.groupExtra, c.extra)
+	}
+}
+
 // A larger session must not multiply what one device or account can hold.
 func TestStreamsPerDevice(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		srv := NewServer(ServerConfig{MaxStreams: 4, Limits: Limits{
-			Streams: 6, StreamsPerGroup: 9, Group: func(owner string) string { return owner[:1] },
-		}, Dial: func(context.Context, string, string, string) (net.Conn, error) {
-			a, b := net.Pipe()
-			go func() { defer b.Close(); io.Copy(io.Discard, b) }()
-			return a, nil
-		}})
+		srv := discardServer(4, Limits{Streams: 6, StreamsPerGroup: 9})
 		defer srv.Close()
-		connect := func(owner string) *Client {
-			c, err := ConnectWith(t.Context(), []Path{{Name: "A", Open: func(context.Context) (io.ReadWriteCloser, error) {
-				a, b := net.Pipe()
-				go srv.Serve(context.Background(), owner, settingsConn{b})
-				return settingsConn{a}, nil
-			}}}, Options{Stall: time.Hour})
-			if err != nil {
-				t.Fatal(err)
-			}
-			return c
-		}
-		open := func(c *Client, want int) (last net.Conn) {
-			t.Helper()
-			for n := 0; ; n++ {
-				conn, err := c.DialContext(t.Context(), "tcp", "echo.test:443")
-				if err == nil {
-					last = conn
-					continue
-				}
-				if !errors.Is(err, ErrCapacity) || n != want {
-					t.Fatalf("opened %d, want %d: %v", n, want, err)
-				}
-				return last
-			}
-		}
-		first, second := connect("a1"), connect("a1")
-		sibling, other := connect("a2"), connect("b1")
-		conn := open(first, 4)
-		open(second, 2)
-		open(sibling, 3)
-		open(other, 4)
+		first, second := connectAs(t, srv, "a1", 0), connectAs(t, srv, "a1", 0)
+		sibling, other := connectAs(t, srv, "a2", 0), connectAs(t, srv, "b1", 0)
+		conn := openAll(t, first, 4)
+		openAll(t, second, 2)
+		openAll(t, sibling, 3)
+		openAll(t, other, 4)
 
 		conn.Close()
 		synctest.Wait()
-		open(second, 1)
-		open(sibling, 0)
+		openAll(t, second, 1)
+		openAll(t, sibling, 0)
 
 		// A closed session returns every place it held.
 		first.Close()
 		synctest.Wait()
-		open(second, 1)
-		open(sibling, 1)
-		second.Close()
-		sibling.Close()
+		openAll(t, second, 1)
+		openAll(t, sibling, 1)
+		closeAll(t, srv, second, sibling, other)
+	})
+}
+
+// Large sessions share a pool. One account gets half of it, and an ordinary
+// session has its 64 streams also when the pool is empty.
+func TestExtraStreamsAreShared(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := discardServer(256, Limits{ExtraStreams: 100})
+		defer srv.Close()
+		first, sibling := connectAs(t, srv, "a1", 256), connectAs(t, srv, "a2", 256)
+		other, late := connectAs(t, srv, "b1", 256), connectAs(t, srv, "c1", 256)
+		ordinary := connectAs(t, srv, "d1", 0)
+		conn := openAll(t, first, 64+50)
+		openAll(t, sibling, 64)
+		openAll(t, other, 64+50)
+		openAll(t, late, 64)
+		openAll(t, ordinary, 64)
+
+		// Refusals do not use up the dial budget of the device.
+		for range 600 {
+			openAll(t, sibling, 0)
+		}
+
+		conn.Close()
+		synctest.Wait()
+		openAll(t, sibling, 1)
 		other.Close()
 		synctest.Wait()
-		if len(srv.streams.device) != 0 || len(srv.streams.groups) != 0 {
-			t.Fatalf("leaked places: %v, %v", srv.streams.device, srv.streams.groups)
-		}
+		openAll(t, late, 50)
+		closeAll(t, srv, first, sibling, late, ordinary)
 	})
 }
