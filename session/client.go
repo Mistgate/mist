@@ -31,7 +31,8 @@ type Path struct {
 }
 type Options struct {
 	// MaxStreams caps concurrent streams, including closing ones. A nonpositive
-	// value uses DefaultMaxStreams. A legacy peer allows at most StreamLimit.
+	// value uses DefaultMaxStreams, a larger one is cut to MaxStreamLimit. The
+	// exit's own cap also applies. A legacy peer allows at most StreamLimit.
 	MaxStreams         int
 	OpenTimeout, Stall time.Duration
 	// RetryBudget is the total time for one initial connection or recovery,

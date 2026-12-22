@@ -7,7 +7,8 @@ import (
 	"github.com/mistgate/mist/frame"
 )
 
-// Each direction has 2 MiB of guaranteed windows plus a shared growth budget.
+// Each direction has 32 KiB of guaranteed window per allowed stream (2 MiB at
+// the default limit, 8 MiB at MaxStreamLimit) plus a shared growth budget.
 // These are limits on logical bytes, not allocations made at stream open.
 const (
 	MaxWindow          = 2 << 20

@@ -8,7 +8,8 @@ import (
 )
 
 // Limits apply to the authenticated principal across every session and
-// reconnect on one Server. Nonpositive values use bounded defaults.
+// reconnect on one Server. Nonpositive values use bounded defaults. The four
+// rate defaults below grow in proportion to ServerConfig.MaxStreams above 64.
 type Limits struct {
 	DialRate, DialBurst       int // new origin connections per second and burst (20, 128)
 	ControlRate, ControlBurst int // control tokens per second and burst (200, 2048)
@@ -25,19 +26,22 @@ type Limits struct {
 
 func (s *Server) initLimits() {
 	c := &s.cfg.Limits
+	// A larger session must be able to open and replay all of its streams.
+	streams := localSettings(s.cfg.MaxStreams, true, false).limit()
+	scale := (streams + DefaultMaxStreams - 1) / DefaultMaxStreams
 	if c.DialRate <= 0 {
-		c.DialRate = 20
+		c.DialRate = 20 * scale
 	}
 	if c.DialBurst <= 0 {
-		c.DialBurst = 128
+		c.DialBurst = 128 * scale
 	}
 	if c.ControlRate <= 0 {
-		c.ControlRate = 200
+		c.ControlRate = 200 * scale
 	}
 	if c.ControlBurst <= 0 {
 		// A full device can re-announce every active stream and repeat
 		// its ACKs on B without receiving any intervening time credit.
-		c.ControlBurst = 4 * 8 * DefaultMaxStreams
+		c.ControlBurst = 4 * 8 * DefaultMaxStreams * scale
 	}
 	if c.PerGroup <= 0 {
 		c.PerGroup = s.cfg.MaxSessions

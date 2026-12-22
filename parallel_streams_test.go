@@ -56,10 +56,16 @@ func TestParallelStreamsAcrossH2Paths(t *testing.T) {
 	t.Run("default", func(t *testing.T) { exerciseParallelStreams(t, 0, 0, 64) })
 	t.Run("client-cap", func(t *testing.T) { exerciseParallelStreams(t, 19, 29, 19) })
 	t.Run("server-cap", func(t *testing.T) { exerciseParallelStreams(t, 29, 19, 19) })
+	t.Run("ceiling", func(t *testing.T) {
+		exerciseParallelStreams(t, 1000, 1000, session.MaxStreamLimit)
+	})
+	// One side alone cannot raise the default.
+	t.Run("client-asks", func(t *testing.T) { exerciseParallelStreams(t, 1000, 0, 64) })
+	t.Run("server-allows", func(t *testing.T) { exerciseParallelStreams(t, 0, 1000, 64) })
 }
 
 func exerciseParallelStreams(t *testing.T, clientLimit, serverLimit, limit int) {
-	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 40*time.Second)
 	defer cancel()
 	deadline, _ := ctx.Deadline()
 	addr, active, accepted := streamEchoServer(t, deadline)
@@ -109,7 +115,12 @@ func exerciseParallelStreams(t *testing.T, clientLimit, serverLimit, limit int) 
 			t.FailNow()
 		}
 	}
+	// Windows refuses connections beyond a listen backlog of 200. Hold the turn
+	// until an echo proves that the origin has accepted this one.
+	dialing := make(chan struct{}, 64)
 	open := func(i int) {
+		dialing <- struct{}{}
+		defer func() { <-dialing }()
 		conn, err := client.DialContext(ctx, "tcp", addr)
 		if err != nil {
 			t.Errorf("stream %d open: %v", i, err)
@@ -117,6 +128,12 @@ func exerciseParallelStreams(t *testing.T, clientLimit, serverLimit, limit int) 
 		}
 		conn.SetDeadline(deadline)
 		streams[i] = conn
+		var echo [1]byte
+		if _, err := conn.Write(echo[:]); err != nil {
+			t.Errorf("stream %d first write: %v", i, err)
+		} else if _, err := io.ReadFull(conn, echo[:]); err != nil {
+			t.Errorf("stream %d first echo: %v", i, err)
+		}
 	}
 	send := func(i int, data []byte) {
 		if n, err := streams[i].Write(data); err != nil || n != len(data) {

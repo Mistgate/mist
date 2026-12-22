@@ -36,7 +36,9 @@ type ServerConfig struct {
 	CheckAccess               func(ctx context.Context, principal string) error
 	MaxSessions, PerPrincipal int
 	// MaxStreams limits active and closing streams per session. A nonpositive
-	// value uses DefaultMaxStreams. A legacy peer allows at most StreamLimit.
+	// value uses DefaultMaxStreams, a larger one is cut to MaxStreamLimit. A
+	// client gets more than the default only if it asks for it. A legacy peer
+	// allows at most StreamLimit. Even an idle stream costs the exit up to 65 KiB.
 	MaxStreams int
 	// MaxAge is a hard limit from START (default 24h). RESUME does not
 	// extend it. Expiry closes all streams without a renewal or warning.

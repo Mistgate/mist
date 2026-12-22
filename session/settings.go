@@ -8,11 +8,15 @@ import (
 )
 
 const (
-	// DefaultMaxStreams is also the hard ceiling for the negotiated profile.
-	// StreamLimit remains the maximum for a peer without TLV support.
-	DefaultMaxStreams        = 64
-	baseWindow               = StreamLimit * Window / DefaultMaxStreams
-	capWindow         uint32 = 1
+	// DefaultMaxStreams applies unless both sides ask for more. StreamLimit
+	// remains the maximum for a peer without TLV support.
+	DefaultMaxStreams = 64
+	// MaxStreamLimit is the hard ceiling for the negotiated profile. The base
+	// window does not shrink with it: guaranteed credit grows by 32 KiB per
+	// direction with every stream above the default.
+	MaxStreamLimit        = 256
+	baseWindow            = StreamLimit * Window / DefaultMaxStreams
+	capWindow      uint32 = 1
 )
 
 const (
@@ -69,7 +73,7 @@ func localSettings(limit int, extended, window bool) settings {
 	if !extended {
 		return settings{streams: min(limit, StreamLimit)}
 	}
-	p := settings{initial: baseWindow, maximum: baseWindow, streams: min(limit, DefaultMaxStreams)}
+	p := settings{initial: baseWindow, maximum: baseWindow, streams: min(limit, MaxStreamLimit)}
 	if window {
 		p.caps, p.maximum = capWindow, MaxWindow
 	}

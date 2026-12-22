@@ -2,6 +2,7 @@ package session
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net"
 	"sync/atomic"
@@ -12,11 +13,17 @@ import (
 
 // Eight independent sessions from one device may lose a common uplink.
 // Keep B blocked until all sessions have detached, then exercise the entire
-// 8 x 64 OPEN/ACK replay burst without advancing the simulated clock.
+// OPEN/ACK replay burst without advancing the simulated clock.
 func TestFullDeviceRecovery(t *testing.T) {
+	for _, limit := range []int{DefaultMaxStreams, MaxStreamLimit} {
+		t.Run(fmt.Sprint(limit), func(t *testing.T) { fullDeviceRecovery(t, limit) })
+	}
+}
+
+func fullDeviceRecovery(t *testing.T, limit int) {
 	synctest.Test(t, func(t *testing.T) {
 		var hits atomic.Int32
-		srv := NewServer(ServerConfig{Stall: time.Hour, Dial: func(context.Context, string, string, string) (net.Conn, error) {
+		srv := NewServer(ServerConfig{Stall: time.Hour, MaxStreams: limit, Dial: func(context.Context, string, string, string) (net.Conn, error) {
 			hits.Add(1)
 			a, b := net.Pipe()
 			go func() { defer b.Close(); io.Copy(b, b) }()
@@ -56,7 +63,7 @@ func TestFullDeviceRecovery(t *testing.T) {
 			if i > 0 {
 				time.Sleep(4 * time.Second)
 			}
-			c, err := ConnectWith(t.Context(), []Path{makePath("A"), makePath("B")}, Options{Stall: time.Hour})
+			c, err := ConnectWith(t.Context(), []Path{makePath("A"), makePath("B")}, Options{Stall: time.Hour, MaxStreams: limit})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -65,7 +72,7 @@ func TestFullDeviceRecovery(t *testing.T) {
 			c.st.mu.Lock()
 			links = append(links, c.st.link.ReadWriteCloser.(settingsConn).Conn)
 			c.st.mu.Unlock()
-			for j := range 64 {
+			for j := range limit {
 				conn, err := c.DialContext(t.Context(), "tcp", "echo.test:443")
 				if err != nil {
 					t.Fatalf("open %d/%d: %v", i, j, err)
@@ -85,14 +92,14 @@ func TestFullDeviceRecovery(t *testing.T) {
 		close(release)
 		synctest.Wait()
 		for _, c := range clients {
-			if st := c.Stats(); !st.Connected || st.Path != "B" || st.Epoch != 2 || st.Streams != 64 {
+			if st := c.Stats(); !st.Connected || st.Path != "B" || st.Epoch != 2 || st.Streams != limit {
 				t.Fatalf("resume: %+v", st)
 			}
 		}
 		for i, conn := range streams {
 			echoByte(conn, byte(i))
 		}
-		if hits.Load() != 512 {
+		if int(hits.Load()) != 8*limit {
 			t.Fatalf("origin dials %d", hits.Load())
 		}
 		for _, c := range clients {

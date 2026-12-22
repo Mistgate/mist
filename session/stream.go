@@ -89,7 +89,7 @@ func (s *state) create(id uint32, n, a string, spec []byte) *Stream {
 		}
 	}
 	s.streams[id] = st
-	s.order = append(s.order, id)
+	s.order = append(s.order, st)
 	return st
 }
 func (st *Stream) notify() { close(st.changed); st.changed = make(chan struct{}) }

@@ -50,7 +50,7 @@ func TestSettingsVector(t *testing.T) {
 
 func TestSettingsChoice(t *testing.T) {
 	offer := localSettings(31, true, true)
-	if localSettings(400, true, true).limit() != 64 || localSettings(400, false, true).limit() != 16 ||
+	if localSettings(400, true, true).limit() != 256 || localSettings(0, true, true).limit() != 64 || localSettings(400, false, true).limit() != 16 ||
 		localSettings(3, false, true).limit() != 3 {
 		t.Fatal("local cap")
 	}
