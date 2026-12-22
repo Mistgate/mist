@@ -9,12 +9,12 @@
   <a href="https://github.com/Mistgate/mist/actions/workflows/alpha.yml"><img alt="Validate" src="https://github.com/Mistgate/mist/actions/workflows/alpha.yml/badge.svg"></a>
   <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-blue"></a>
   <img alt="Go 1.27" src="https://img.shields.io/badge/go-1.27-00ADD8">
-  <img alt="Release candidate" src="https://img.shields.io/badge/status-RC1-orange">
+  <img alt="Release candidate" src="https://img.shields.io/badge/status-RC2-orange">
 </p>
 
 <p align="center"><b>English</b> · <a href="README.ru.md">Русский</a> · <a href="README.zh.md">中文</a></p>
 
-**v1.0.0-rc.1** · [Release notes and local test results](docs/rc1.md) · [Diagnostic tools](docs/rc-tools.md). Field validation is pending.
+**v1.0.0-rc.2** · [Release notes and local test results](docs/rc2.md) · [Diagnostic tools](docs/rc-tools.md). Field validation is pending.
 
 Mist keeps open TCP streams alive when the network path changes **to the same working exit**. For example, if the direct entry stops answering, a download can continue through a relay from the same byte. If the exit itself is lost, the application gets an error. UDP may lose packets.
 

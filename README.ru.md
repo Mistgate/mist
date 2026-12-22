@@ -9,12 +9,12 @@
   <a href="https://github.com/Mistgate/mist/actions/workflows/alpha.yml"><img alt="Validate" src="https://github.com/Mistgate/mist/actions/workflows/alpha.yml/badge.svg"></a>
   <a href="LICENSE"><img alt="Лицензия: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-blue"></a>
   <img alt="Go 1.27" src="https://img.shields.io/badge/go-1.27-00ADD8">
-  <img alt="Кандидат в релиз" src="https://img.shields.io/badge/status-RC1-orange">
+  <img alt="Кандидат в релиз" src="https://img.shields.io/badge/status-RC2-orange">
 </p>
 
 <p align="center"><a href="README.md">English</a> · <b>Русский</b> · <a href="README.zh.md">中文</a></p>
 
-**v1.0.0-rc.1** · [Изменения и результаты проверок](docs/rc1.md) · [Утилиты диагностики](docs/rc-tools.md). Полевые проверки ещё предстоят.
+**v1.0.0-rc.2** · [Изменения и результаты проверок](docs/rc2.md) · [Утилиты диагностики](docs/rc-tools.md). Полевые проверки ещё предстоят.
 
 Mist сохраняет открытые TCP-потоки при смене пути к **тому же работающему выходу**. Например, если перестал отвечать прямой вход, загрузка может продолжиться через реле с того же байта. При потере самого выхода приложение получит ошибку. Для UDP допустимы потери.
 
