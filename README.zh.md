@@ -9,12 +9,12 @@
   <a href="https://github.com/Mistgate/mist/actions/workflows/alpha.yml"><img alt="Validate" src="https://github.com/Mistgate/mist/actions/workflows/alpha.yml/badge.svg"></a>
   <a href="LICENSE"><img alt="许可证：AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-blue"></a>
   <img alt="Go 1.27" src="https://img.shields.io/badge/go-1.27-00ADD8">
-  <img alt="候选版本" src="https://img.shields.io/badge/status-RC1-orange">
+  <img alt="候选版本" src="https://img.shields.io/badge/status-RC2-orange">
 </p>
 
 <p align="center"><a href="README.md">English</a> · <a href="README.ru.md">Русский</a> · <b>中文</b></p>
 
-**v1.0.0-rc.1** · [变更与本地测试结果](docs/rc1.md) · [诊断工具](docs/rc-tools.md)。仍需在真实网络中验证。
+**v1.0.0-rc.2** · [变更与本地测试结果](docs/rc2.md) · [诊断工具](docs/rc-tools.md)。仍需在真实网络中验证。
 
 当网络路径切换到**同一个仍在工作的出口**时，Mist 可以让已打开的 TCP 流保持不断。例如，直连入口不再响应时，下载可以经由中继从同一个字节继续。如果出口本身丢失，应用会收到错误。UDP 允许丢包。
 
