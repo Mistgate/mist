@@ -305,7 +305,9 @@ func (a *Admission) HandlerWithAuth(auth Authenticator, serve func(context.Conte
 		} else {
 			principal, authErr = auth.authenticate(authCtx, req.Body)
 		}
-		stopped := authCtx.Err() != nil
+		// The read deadline can fire before the context timer. Compare the
+		// clock too, or a late credential would get a final refusal.
+		stopped := authCtx.Err() != nil || !time.Now().Before(end)
 		cancelAuth()
 		// The HTTP status and (for devices) the challenge are already on
 		// the wire. EOF before the verdict is retryable even on v1 peers.
