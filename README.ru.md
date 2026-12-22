@@ -83,6 +83,8 @@ go test -parallel 2 -fuzz FuzzRead -fuzztime 15s ./frame
 
 Укажите `*http.Transport` или оставьте стандартный транспорт Go. На каждое открытие пути Mist копирует настройки в отдельный пул. Для других типов `RoundTripper` функция возвращает `errors.ErrUnsupported`. Такие транспорты можно подключить через `session.Connect` с независимыми `session.Path.Open`.
 
+На выходе ID из подписи должен **побайтно совпадать** с ID в хранилище. В старом `HandlerWithDevices` это проверяет сам поиск. С [`HandlerWithAuth`](docs/f1-auth.md) Mist сверяет ID из записи и различает сбой хранилища и отзыв ключа.
+
 ```go
 c, err := mist.NewClient(ctx, []string{"https://exit.example.com:8443/mist/v1", "https://relay.example.com:8443/mist/v1"}, credential, httpClient)
 if err != nil {

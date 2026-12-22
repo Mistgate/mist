@@ -6,6 +6,7 @@ import (
 	"crypto/tls"
 	"encoding/binary"
 	"io"
+	"log/slog"
 	"net/http"
 	"strconv"
 )
@@ -27,6 +28,10 @@ type Device struct {
 // String and GoString keep the private key out of logs and %v output.
 func (d Device) String() string   { return "device " + d.ID }
 func (d Device) GoString() string { return "pipe.Device{ID: " + strconv.Quote(d.ID) + "}" }
+
+// LogValue also redacts the key for structured handlers that serialize
+// ordinary structs as JSON instead of calling String.
+func (d Device) LogValue() slog.Value { return slog.StringValue(d.String()) }
 
 // DialDevice requires device authentication, tlv-v1 and proof-v1. Failure
 // to negotiate any of these aborts the handshake before sending a signature.
@@ -70,32 +75,35 @@ func (d Device) response(cs *tls.ConnectionState, body io.Reader, nonce []byte) 
 	return append(identity, ed25519.Sign(d.PrivateKey, msg)...), nil
 }
 
-func authenticateDevice(req *http.Request, nonce []byte, lookup func(string) (ed25519.PublicKey, bool)) (string, bool) {
+func (a Authenticator) authenticateDevice(req *http.Request, nonce []byte) (string, error) {
 	var size [2]byte
 	if _, err := io.ReadFull(req.Body, size[:]); err != nil {
-		return "", false
+		return "", ErrUnauthorized
 	}
 	n := int(binary.BigEndian.Uint16(size[:]))
 	if n == 0 || n > credentialLimit {
-		return "", false
+		return "", ErrUnauthorized
 	}
 	identity := make([]byte, 2+n)
 	copy(identity, size[:])
 	var sig [ed25519.SignatureSize]byte
 	if _, err := io.ReadFull(req.Body, identity[2:]); err != nil {
-		return "", false
+		return "", ErrUnauthorized
 	}
 	if _, err := io.ReadFull(req.Body, sig[:]); err != nil {
-		return "", false
+		return "", ErrUnauthorized
 	}
 	id := string(identity[2:])
-	pub, ok := lookup(id)
-	if !ok || len(pub) != ed25519.PublicKeySize {
-		return "", false
+	record, err := a.Lookup(req.Context(), id)
+	if err != nil {
+		return "", err
+	}
+	if record.ID != id || len(record.PublicKey) != ed25519.PublicKeySize {
+		return "", ErrUnauthorized
 	}
 	msg, err := signedMessage(req.TLS, nonce, identity)
-	if err != nil || !ed25519.Verify(pub, msg, sig[:]) {
-		return "", false
+	if err != nil || !ed25519.Verify(record.PublicKey, msg, sig[:]) {
+		return "", ErrUnauthorized
 	}
-	return id, true
+	return record.ID, nil
 }

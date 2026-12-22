@@ -77,6 +77,8 @@ go test -parallel 2 -fuzz FuzzRead -fuzztime 15s ./frame
 
 请使用 `*http.Transport` 或 Go 默认的传输层。每次打开路径时，Mist 都会复制配置并建立独立的连接池。对于其他类型的 `RoundTripper`，函数会返回可用 `errors.Is` 匹配的 `errors.ErrUnsupported` 错误。如需自定义传输层，请向 `session.Connect` 提供各自独立的 `session.Path.Open` 回调。
 
+出口端必须将签名中的设备 ID 与存储的 ID **逐字节比对**。使用旧版 `HandlerWithDevices` 时，查询函数必须自行检查。使用 [`HandlerWithAuth`](pipe/README.md#registry-and-policy-failures) 时，Mist 会核对记录中的 ID，并区分存储服务故障与密钥撤销。
+
 ```go
 c, err := mist.NewClient(ctx, []string{"https://exit.example.com:8443/mist/v1", "https://relay.example.com:8443/mist/v1"}, credential, httpClient)
 if err != nil {

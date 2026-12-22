@@ -25,8 +25,15 @@ type ServerConfig struct {
 	// Traffic reports bytes written to the origin (up) and newly acknowledged
 	// TCP bytes (down). UDP down counts payload written to the active path.
 	// Calls can overlap and must return promptly to avoid stalling the path.
-	Traffic                   func(principal string, up, down int64)
-	Allow                     func(principal string) bool
+	Traffic func(principal string, up, down int64)
+	// Allow is the legacy policy. A false result always denies access.
+	Allow func(principal string) bool
+	// CheckAccess runs before and after ownership is claimed. Return nil
+	// to allow, ErrRefused to deny, or another error if the policy store
+	// is unavailable. An outage never grants access or sends a REJECT.
+	// Both checks must pass if Allow is also set. Honor the handshake
+	// deadline and expect concurrent calls outside the session locks.
+	CheckAccess               func(ctx context.Context, principal string) error
 	MaxSessions, PerPrincipal int
 	// MaxStreams limits active and closing streams per session. A nonpositive
 	// value uses DefaultMaxStreams. A legacy peer allows at most StreamLimit.
@@ -237,14 +244,31 @@ func (s *Server) claim(id ticket, owner string, kind frame.Kind, l *link, q proo
 	return e, e.proof, 0
 }
 
+func (s *Server) checkAccess(ctx context.Context, owner string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if s.cfg.Allow != nil && !s.cfg.Allow(owner) {
+		return ErrRefused
+	}
+	if check := s.cfg.CheckAccess; check != nil {
+		if err := check(ctx, owner); err != nil {
+			return err
+		}
+	}
+	return ctx.Err()
+}
+
 // Serve accepts exactly one pre-authenticated, ordered, full duplex path.
 // Cancellation must unblock reads and writes. The session outlives this call.
 func (s *Server) Serve(ctx context.Context, owner string, p io.ReadWriteCloser) {
 	defer p.Close()
 	cancel := context.AfterFunc(ctx, func() { p.Close() })
 	defer cancel()
-	t := time.AfterFunc(5*time.Second, func() { p.Close() })
-	defer t.Stop()
+	handshake, finish := context.WithTimeout(ctx, 5*time.Second)
+	defer finish()
+	stop := context.AfterFunc(handshake, func() { p.Close() })
+	defer stop()
 	l := newLink(p, 0)
 	codec := frame.Codec{Settings: l.settings}
 	r, err := codec.Read(p)
@@ -252,8 +276,10 @@ func (s *Server) Serve(ctx context.Context, owner string, p io.ReadWriteCloser) 
 		return
 	}
 	reject := func(code uint64) { frame.Write(p, frame.Record{Kind: frame.Reject, Epoch: r.Epoch, Pos: code}) }
-	if s.cfg.Allow != nil && !s.cfg.Allow(owner) {
-		reject(frame.Refused)
+	if err := s.checkAccess(handshake, owner); err != nil {
+		if errors.Is(err, ErrRefused) {
+			reject(frame.Refused)
+		}
 		return
 	}
 	id := ticket(r.Body)
@@ -284,8 +310,14 @@ func (s *Server) Serve(ctx context.Context, owner string, p io.ReadWriteCloser) 
 		reject(code)
 		return
 	}
-	if s.cfg.Allow != nil && !s.cfg.Allow(owner) {
-		s.retire(id, e, 0)
+	if err := s.checkAccess(handshake, owner); err != nil {
+		// A temporary failure after claim is a lost WELCOME. Detach
+		// only our epoch and keep its usual retry window and expiry.
+		denied := errors.Is(err, ErrRefused)
+		s.detach(id, e, l, denied)
+		if denied {
+			reject(frame.Refused)
+		}
 		return
 	}
 	var welcome []byte
@@ -295,10 +327,15 @@ func (s *Server) Serve(ctx context.Context, owner string, p io.ReadWriteCloser) 
 		welcome = l.params.appendTo(nil)
 	}
 	err = codec.Write(p, frame.Record{Kind: frame.Welcome, Epoch: r.Epoch, Body: welcome})
-	t.Stop()
+	stop()
+	finish()
 	if err == nil {
 		err = e.st.run(l, s.cfg.Stall)
 	}
+	s.detach(id, e, l, errors.Is(err, frame.ErrFrame))
+}
+
+func (s *Server) detach(id ticket, e *entry, l *link, terminal bool) {
 	s.mu.Lock()
 	if s.live[id] != e {
 		s.mu.Unlock()
@@ -314,7 +351,7 @@ func (s *Server) Serve(ctx context.Context, owner string, p io.ReadWriteCloser) 
 		s.mu.Unlock()
 		return
 	}
-	if e.st.ctx.Err() != nil || errors.Is(err, frame.ErrFrame) || !s.retain(e.group) {
+	if e.st.ctx.Err() != nil || terminal || !s.retain(e.group) {
 		s.remove(id, e)
 		s.mu.Unlock()
 		e.st.stop(ErrExpired)
