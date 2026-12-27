@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 236" width="600" height="236" role="img" aria-labelledby="t">
+  <title id="t">第 1 至 3 块经直连入口到达客户端。直连入口不再响应后，第 4 至 6 块经中继从同一个出口到达。出口与网站的连接保持打开。</title>
+  <g fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1.5">
+    <rect x="8" y="18" width="80" height="180" rx="16"/>
+    <rect x="272" y="132" width="56" height="56" rx="14"/>
+    <rect x="384" y="18" width="80" height="180" rx="16"/>
+  </g>
+  <g fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M298 56h84" stroke="#818b98" stroke-dasharray="0 9"/>
+    <path d="M268 49l14 14m0-14l-14 14" stroke="#c93c2f"/>
+    <path d="M96 56h12M101 51l-5 5 5 5M232 56h20M96 160h12M101 155l-5 5 5 5M232 160h38M330 160h52M466 108h54" stroke="#7c5ce0"/>
+  </g>
+  <g fill="none" stroke="#16161a" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <path transform="translate(28 88) scale(1.667)" d="M5 5.5h14V15H5zM2.5 18.5h19"/>
+    <path transform="translate(280 140) scale(1.667)" d="M4 8.5h16v7H4zM7.5 12h.01M11 12h5.5"/>
+    <path transform="translate(404 88) scale(1.667)" d="M4 4.5h16v6H4zM4 13.5h16v6H4zM7.5 7.5h.01M11 7.5h5.5M7.5 16.5h.01M11 16.5h5.5"/>
+    <path transform="translate(526 84) scale(2)" d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c2.5 2.7 2.5 15.3 0 18M12 3c-2.5 2.7-2.5 15.3 0 18"/>
+  </g>
+  <g fill="#7c5ce0">
+    <rect x="112" y="39" width="34" height="34" rx="8"/>
+    <rect x="150" y="39" width="34" height="34" rx="8"/>
+    <rect x="188" y="39" width="34" height="34" rx="8"/>
+    <rect x="112" y="143" width="34" height="34" rx="8"/>
+    <rect x="150" y="143" width="34" height="34" rx="8"/>
+    <rect x="188" y="143" width="34" height="34" rx="8"/>
+  </g>
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', Helvetica, Arial, sans-serif" font-size="21" text-anchor="middle" fill="#1f2328">
+    <g font-size="20" font-weight="600" fill="#ffffff">
+      <text x="129" y="63">1</text>
+      <text x="167" y="63">2</text>
+      <text x="205" y="63">3</text>
+      <text x="129" y="167">4</text>
+      <text x="167" y="167">5</text>
+      <text x="205" y="167">6</text>
+    </g>
+    <text x="236" y="25" fill="#c93c2f">直连入口无响应</text>
+    <text x="48" y="224">客户端</text>
+    <text x="300" y="224">中继</text>
+    <text x="424" y="224">出口</text>
+    <text x="550" y="160">网站</text>
+  </g>
+</svg>
