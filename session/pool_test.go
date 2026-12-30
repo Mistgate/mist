@@ -113,7 +113,7 @@ func TestPoolCountsQuietFromLastStream(t *testing.T) {
 		poolFill(t, p, 4)
 		for range 4 {
 			conn := poolFill(t, p, 1)[0]
-			time.Sleep(poolCheck)
+			time.Sleep(poolCheck + time.Second) // not at the same instant as a check
 			conn.(*Stream).Abort()
 			time.Sleep((poolQuietChecks - 1) * poolCheck)
 			poolStreams(t, p, 4, 0)
