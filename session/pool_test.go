@@ -168,7 +168,8 @@ func (c *stuckConn) Close() error {
 	return c.settingsConn.Close()
 }
 
-// While an extra session says BYE, the next one waits: never three at once.
+// While an extra session says BYE, the next one waits: the client never holds
+// three at once.
 func TestPoolWaitsForRetiredSession(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		srv := echoServer(4, Limits{})

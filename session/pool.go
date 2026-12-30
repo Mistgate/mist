@@ -228,7 +228,8 @@ func (p *Pool) watch(c *Client) {
 			// Under the same lock as the check: a dial that comes now
 			// fails with ErrClosed and starts over without this session.
 			c.st.closing = true
-			// The next session waits until the exit is rid of this one.
+			// The next session waits until this one has said BYE or lost
+			// its link. In the latter case the exit forgets it by ResumeTTL.
 			if p.changing == nil {
 				p.changing = gone
 			}
