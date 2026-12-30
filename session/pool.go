@@ -16,6 +16,8 @@ const (
 	// An extra session closes after this many checks without any stream.
 	poolCheck       = 15 * time.Second
 	poolQuietChecks = 4
+	// How often a session being opened makes sure that the first one is up.
+	poolYield = 100 * time.Millisecond
 )
 
 // Pool opens further sessions to the same exit when every stream of the ones
@@ -36,6 +38,8 @@ type Pool struct {
 	opened   time.Time     // when the latest extra session began
 	retryAt  time.Time
 	isClosed bool
+	abandon  context.CancelFunc // of the current attempt
+	extras   sync.WaitGroup     // attempts, and extra sessions until they end
 }
 
 // NewPool takes over first and holds at most max sessions, including it. The
@@ -43,13 +47,20 @@ type Pool struct {
 // but Options.OnEvent reports first alone. They open only on demand: a pool
 // that never runs out of streams is the same on the wire as its first session.
 func NewPool(first *Client, max int) *Pool {
-	return &Pool{first: first, max: max, clients: []*Client{first}}
+	p := &Pool{first: first, max: max, clients: []*Client{first}}
+	go func() {
+		<-first.done
+		p.Close()
+	}()
+	return p
 }
 
 // DialContext returns ErrCapacity if no session has a free stream and another
 // cannot be opened, or if the exit itself refuses a stream that the session
 // still had room for. More sessions would not help against the latter, and
-// the exit counts each refused stream: pause before trying again.
+// the exit counts each refused stream: pause before trying again. The pool does
+// ask another open session if the refused stream was above the first 64 of its
+// session, where the exit has a separate reserve.
 func (p *Pool) DialContext(ctx context.Context, network, addr string) (net.Conn, error) {
 scan:
 	for {
@@ -66,6 +77,9 @@ scan:
 				return nil, ctx.Err()
 			}
 			if errors.Is(err, ErrCapacity) {
+				if room && c.streams() < DefaultMaxStreams {
+					return nil, ErrCapacity
+				}
 				full = full && !room
 				continue
 			}
@@ -107,31 +121,64 @@ func (p *Pool) grow(clients []*Client) (<-chan struct{}, error) {
 		return poolChanged, nil
 	}
 	// While the first session looks for a path, the handshakes are its own.
+	// See also open.
 	if len(clients) >= p.max || time.Now().Before(p.retryAt) || !p.first.Stats().Connected {
 		return nil, ErrCapacity
 	}
 	ready := make(chan struct{})
 	p.opening = ready
+	// Not a child of the first session: the end of that one must leave the
+	// others time for BYE.
+	ctx, cancel := context.WithCancel(context.WithoutCancel(p.first.st.ctx))
+	p.abandon = cancel
+	p.extras.Go(func() { p.open(ctx, cancel, ready) })
+	return ready, nil
+}
+
+func (p *Pool) open(ctx context.Context, cancel context.CancelFunc, ready chan struct{}) {
+	defer cancel()
 	go func() {
-		defer close(ready)
-		opts := p.first.opts
-		opts.OnEvent = nil
-		c, err := ConnectWith(p.first.st.ctx, p.first.paths, opts)
-		p.mu.Lock()
-		defer p.mu.Unlock()
-		p.opening = nil
-		switch {
-		case err != nil:
-			p.retryAt = time.Now().Add(poolRetry)
-		case p.isClosed:
-			go c.Close()
-		default:
-			p.opened = time.Now()
-			p.clients = append(p.clients[:len(p.clients):len(p.clients)], c)
-			go p.watch(c)
+		tick := time.NewTicker(poolYield)
+		defer tick.Stop()
+		for {
+			select {
+			case <-ready:
+				return
+			case <-tick.C:
+				if p.first.Stats().Connected {
+					continue
+				}
+				p.mu.Lock()
+				if p.opening == ready { // not once it carries streams
+					cancel()
+				}
+				p.mu.Unlock()
+				return
+			}
 		}
 	}()
-	return ready, nil
+	opts := p.first.opts
+	opts.OnEvent = nil
+	c, err := ConnectWith(ctx, p.first.paths, opts)
+	p.mu.Lock()
+	p.opening = nil
+	stale := p.isClosed || ctx.Err() != nil
+	if err != nil || stale {
+		p.retryAt = time.Now().Add(poolRetry)
+	} else {
+		p.opened = time.Now()
+		p.clients = append(p.clients[:len(p.clients):len(p.clients)], c)
+	}
+	p.mu.Unlock()
+	close(ready)
+	if err != nil {
+		return
+	}
+	if stale {
+		c.Close()
+		return
+	}
+	p.watch(c)
 }
 
 func (p *Pool) drop(c *Client) {
@@ -206,24 +253,32 @@ func (p *Pool) NetworkChanged() {
 	}
 }
 
-// Done is closed when the first session has ended.
+// Done is closed when the first session has ended. The others then close too.
 func (p *Pool) Done() <-chan struct{} { return p.first.done }
 
-// Close ends every session. The extra ones say BYE before the first, whose
-// end would cut them off and leave their streams on the exit until ResumeTTL.
+// Close ends every session, including one that is being opened or retired.
 func (p *Pool) Close() error {
 	p.mu.Lock()
 	p.isClosed = true
+	if p.opening != nil {
+		p.abandon()
+	}
 	clients := p.clients
 	p.mu.Unlock()
-	var wg sync.WaitGroup
 	for _, c := range clients {
 		if c != p.first {
-			wg.Go(func() { c.Close() })
+			go c.Close()
 		}
 	}
-	wg.Wait()
-	return p.first.Close()
+	err := p.first.Close()
+	p.extras.Wait()
+	return err
+}
+
+func (c *Client) streams() int {
+	c.st.mu.Lock()
+	defer c.st.mu.Unlock()
+	return len(c.st.streams)
 }
 
 func (c *Client) over() bool {

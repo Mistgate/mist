@@ -129,6 +129,60 @@ func TestPoolDoesNotGrowOnRefusalByExit(t *testing.T) {
 	})
 }
 
+// Above 64 streams a session draws on the reserve of the exit. That being empty
+// is no reason for another session, but one that is open still has its first 64.
+func TestPoolWithEmptyReserve(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := echoServer(MaxStreamLimit, Limits{ExtraStreams: 2 * (MaxStreamLimit - DefaultMaxStreams), Streams: MaxStreamLimit + 3})
+		defer srv.Close()
+		p := NewPool(connectAs(t, srv, "device", MaxStreamLimit), 2)
+		defer p.Close()
+		conns := poolFill(t, p, MaxStreamLimit-1)
+		srv.streams.mu.Lock()
+		srv.cfg.Limits.ExtraStreams = 1
+		srv.streams.mu.Unlock()
+		poolRefused(t, p)
+		poolStreams(t, p, MaxStreamLimit-1)
+
+		srv.streams.mu.Lock()
+		srv.cfg.Limits.ExtraStreams = 2 * MaxStreamLimit
+		srv.streams.mu.Unlock()
+		conns = append(conns, poolFill(t, p, 2)...)
+		poolStreams(t, p, MaxStreamLimit, 1)
+		srv.streams.mu.Lock()
+		srv.cfg.Limits.ExtraStreams = 1
+		srv.streams.mu.Unlock()
+		conns[0].(*Stream).Abort()
+		synctest.Wait()
+		poolFill(t, p, 1)
+		poolStreams(t, p, MaxStreamLimit-1, 2)
+	})
+}
+
+// A device at its cap on the exit spends one refused stream per dial, however
+// many sessions have room.
+func TestPoolAsksOnceAtDeviceCap(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := echoServer(4, Limits{Streams: 5})
+		defer srv.Close()
+		p := NewPool(connectAs(t, srv, "device", 0), 2)
+		defer p.Close()
+		conns := poolFill(t, p, 5)
+		third := connectAs(t, srv, "device", 0)
+		defer third.Close()
+		conns[0].(*Stream).Abort()
+		synctest.Wait()
+		if _, err := third.DialContext(t.Context(), "tcp", "echo.test:443"); err != nil {
+			t.Fatal(err)
+		}
+		before := p.clients[1].st.high
+		poolRefused(t, p)
+		if n := p.clients[1].st.high - before; n != 0 {
+			t.Fatalf("%d more streams refused", n)
+		}
+	})
+}
+
 func TestPoolSurvivesLossOfExtraSession(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		srv := echoServer(4, Limits{})
@@ -210,20 +264,88 @@ func TestPoolPausesAfterFailedSession(t *testing.T) {
 	})
 }
 
-// A stream asked for at the moment the extra session retires must not fail.
+// Streams asked for at the very moment the extra session retires must work.
 func TestPoolDialDuringRetirement(t *testing.T) {
 	for range 50 {
 		synctest.Test(t, func(t *testing.T) {
-			srv := echoServer(1, Limits{})
+			srv := echoServer(4, Limits{})
 			defer srv.Close()
 			p := NewPool(connectAs(t, srv, "device", 0), 2)
 			defer p.Close()
-			poolFill(t, p, 1)
+			poolFill(t, p, 4)
 			poolFill(t, p, 1)[0].(*Stream).Abort()
+			// The first check sees the stream that was opened, the rest none.
+			// This timer and the last check fire at the same instant.
 			time.Sleep((poolQuietChecks + 1) * poolCheck)
-			echoAll(t, poolFill(t, p, 1))
+			echoAll(t, poolFill(t, p, 3))
 		})
 	}
+}
+
+// The first session loses its path while another one is being opened. The
+// attempt gives up at once: both draw on one handshake budget.
+func TestPoolYieldsHandshakesToFirstSession(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := echoServer(4, Limits{})
+		defer srv.Close()
+		var mu sync.Mutex
+		broken := false
+		set := func(value bool) { mu.Lock(); broken = value; mu.Unlock() }
+		first, err := ConnectWith(t.Context(), []Path{{Name: "A", Open: func(context.Context) (io.ReadWriteCloser, error) {
+			mu.Lock()
+			defer mu.Unlock()
+			if broken {
+				return nil, io.ErrUnexpectedEOF
+			}
+			a, b := net.Pipe()
+			go srv.Serve(context.Background(), "device", settingsConn{b})
+			return settingsConn{a}, nil
+		}}}, Options{Stall: time.Hour})
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := NewPool(first, 2)
+		defer p.Close()
+		conns := poolFill(t, p, 4)
+		set(true)
+		refused := make(chan time.Duration)
+		go func() {
+			started := time.Now()
+			_, err := p.DialContext(t.Context(), "tcp", "echo.test:443")
+			if !errors.Is(err, ErrCapacity) {
+				t.Errorf("got %v, want ErrCapacity", err)
+			}
+			refused <- time.Since(started)
+		}()
+		time.Sleep(time.Second)
+		first.st.mu.Lock()
+		l := first.st.link
+		first.st.mu.Unlock()
+		l.Close()
+		if d := <-refused; d > time.Second+2*poolYield {
+			t.Errorf("the attempt went on for %v", d)
+		}
+		set(false)
+		echoAll(t, conns)
+	})
+}
+
+// The end of the first session still lets the extra one say BYE.
+func TestPoolEndsWithFirstSession(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := echoServer(4, Limits{})
+		defer srv.Close()
+		p := NewPool(connectAs(t, srv, "device", 0), 2)
+		poolFill(t, p, 6)
+		p.first.st.stop(ErrExpired)
+		<-p.Done()
+		synctest.Wait()
+		// The first one said nothing and waits for ResumeTTL.
+		if n := srv.Counts()["device"]; n != 1 {
+			t.Fatalf("%d sessions on the exit, want 1", n)
+		}
+		p.Close()
+	})
 }
 
 func TestPoolCloseLeavesNothingOnExit(t *testing.T) {
@@ -232,7 +354,15 @@ func TestPoolCloseLeavesNothingOnExit(t *testing.T) {
 		defer srv.Close()
 		p := NewPool(connectAs(t, srv, "device", 0), 3)
 		poolFill(t, p, 9)
+		clients := p.clients
 		p.Close()
+		for i, c := range clients {
+			select {
+			case <-c.done:
+			default:
+				t.Errorf("session %d outlived Close", i)
+			}
+		}
 		synctest.Wait()
 		if n := srv.Counts()["device"]; n != 0 {
 			t.Fatalf("%d sessions left on the exit", n)
