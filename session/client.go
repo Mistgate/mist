@@ -370,25 +370,33 @@ func (c *Client) Close() error {
 	return nil
 }
 func (c *Client) DialContext(ctx context.Context, network, addr string) (net.Conn, error) {
+	conn, _, err := c.dial(ctx, network, addr)
+	return conn, err
+}
+
+// dial also reports how many streams the session had with this one, or 0 if the
+// session had no room for it. ErrCapacity with a count is the exit's refusal.
+func (c *Client) dial(ctx context.Context, network, addr string) (conn net.Conn, count int, err error) {
 	spec, err := frame.Target(network, addr)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	s := c.st
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if ctx.Err() != nil {
-		return nil, ctx.Err()
+		return nil, 0, ctx.Err()
 	}
 	if s.err != nil {
-		return nil, s.err
+		return nil, 0, s.err
 	}
 	if s.closing {
-		return nil, net.ErrClosed
+		return nil, 0, net.ErrClosed
 	}
 	if len(s.streams) >= s.params.limit() || s.high == math.MaxUint32 {
-		return nil, ErrCapacity
+		return nil, 0, ErrCapacity
 	}
+	count = len(s.streams) + 1
 	s.high++
 	st := s.create(s.high, network, addr, spec)
 	s.signal()
@@ -402,11 +410,11 @@ func (c *Client) DialContext(ctx context.Context, network, addr string) (net.Con
 		s.mu.Lock()
 		if ctx.Err() != nil {
 			st.abort(frame.Canceled)
-			return nil, ctx.Err()
+			return nil, count, ctx.Err()
 		}
 	}
 	if st.err != nil {
-		return nil, st.err
+		return nil, count, st.err
 	}
-	return st, nil
+	return st, count, nil
 }
