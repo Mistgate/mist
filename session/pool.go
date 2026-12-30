@@ -64,7 +64,8 @@ func NewPool(first *Client) *Pool {
 // still had room for. The latter opens no session: the exit is short of streams,
 // and it counts each refused one, so pause before trying again. The pool does
 // ask another open session if the refused stream was above the first 64 of its
-// session, where the exit has a separate reserve.
+// session, where the exit draws on a shared reserve: another session may still
+// be below that.
 func (p *Pool) DialContext(ctx context.Context, network, addr string) (net.Conn, error) {
 scan:
 	for {
@@ -73,7 +74,7 @@ scan:
 		p.mu.Unlock()
 		full := true
 		for _, c := range clients {
-			conn, room, err := c.dial(ctx, network, addr)
+			conn, count, err := c.dial(ctx, network, addr)
 			if err == nil {
 				if c != p.first {
 					p.used.Store(true)
@@ -84,10 +85,10 @@ scan:
 				return nil, ctx.Err()
 			}
 			if errors.Is(err, ErrCapacity) {
-				if room && c.streams() < DefaultMaxStreams {
+				if count > 0 && count <= DefaultMaxStreams {
 					return nil, ErrCapacity
 				}
-				full = full && !room
+				full = full && count == 0
 				continue
 			}
 			if c != p.first && c.over() {
@@ -292,12 +293,6 @@ func (p *Pool) Close() error {
 	err := p.first.Close()
 	p.extras.Wait()
 	return err
-}
-
-func (c *Client) streams() int {
-	c.st.mu.Lock()
-	defer c.st.mu.Unlock()
-	return len(c.st.streams)
 }
 
 func (c *Client) over() bool {
