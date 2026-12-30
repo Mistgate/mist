@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -41,6 +42,7 @@ type Pool struct {
 	opened   time.Time     // when the latest extra session began
 	retryAt  time.Time
 	isClosed bool
+	used     atomic.Bool    // the extra session has opened a stream since the last check
 	extras   sync.WaitGroup // attempts, and extra sessions until they end
 }
 
@@ -73,6 +75,9 @@ scan:
 		for _, c := range clients {
 			conn, room, err := c.dial(ctx, network, addr)
 			if err == nil {
+				if c != p.first {
+					p.used.Store(true)
+				}
 				return conn, nil
 			}
 			if ctx.Err() != nil {
@@ -209,8 +214,9 @@ func (p *Pool) watch(c *Client) {
 			return
 		case <-tick.C:
 		}
+		used := p.used.Swap(false)
 		c.st.mu.Lock()
-		if len(c.st.streams) != 0 {
+		if used || len(c.st.streams) != 0 {
 			quiet = 0
 		} else {
 			quiet++

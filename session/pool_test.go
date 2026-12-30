@@ -121,6 +121,33 @@ func TestPoolCountsQuietFromLastStream(t *testing.T) {
 	})
 }
 
+// Streams that come and go between two checks count as use.
+func TestPoolKeepsSessionOfShortStreams(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := echoServer(4, Limits{})
+		defer srv.Close()
+		p := NewPool(connectAs(t, srv, "device", 0))
+		defer p.Close()
+		poolFill(t, p, 4)
+		poolFill(t, p, 1)[0].(*Stream).Abort()
+		time.Sleep(time.Second)
+		p.mu.Lock()
+		extra := p.clients[1]
+		p.mu.Unlock()
+		for range 60 {
+			conn := poolFill(t, p, 1)[0]
+			time.Sleep(200 * time.Millisecond)
+			conn.(*Stream).Abort()
+			time.Sleep(4800 * time.Millisecond)
+		}
+		select {
+		case <-extra.done:
+			t.Fatal("a session in use was closed")
+		default:
+		}
+	})
+}
+
 func TestPoolStopsAtItsMaximum(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		srv := echoServer(4, Limits{})
@@ -240,6 +267,11 @@ func TestPoolSurvivesLossOfExtraSession(t *testing.T) {
 }
 
 func TestPoolPausesAfterFailedSession(t *testing.T) {
+	t.Run("time", func(t *testing.T) { poolPause(t, func(*Pool) { time.Sleep(poolRetry) }) })
+	t.Run("network", func(t *testing.T) { poolPause(t, (*Pool).NetworkChanged) })
+}
+
+func poolPause(t *testing.T, end func(*Pool)) {
 	synctest.Test(t, func(t *testing.T) {
 		srv := echoServer(4, Limits{})
 		defer srv.Close()
@@ -277,7 +309,7 @@ func TestPoolPausesAfterFailedSession(t *testing.T) {
 		if n := set(false); n != tried {
 			t.Fatalf("%d more openings right after a failure", n-tried)
 		}
-		time.Sleep(poolRetry)
+		end(p)
 		poolFill(t, p, 1)
 		poolStreams(t, p, 4, 1)
 		echoAll(t, conns)
@@ -295,7 +327,7 @@ func TestPoolDialDuringRetirement(t *testing.T) {
 			poolFill(t, p, 4)
 			poolFill(t, p, 1)[0].(*Stream).Abort()
 			// This timer and the last check fire at the same instant.
-			time.Sleep(poolQuietChecks * poolCheck)
+			time.Sleep((poolQuietChecks + 1) * poolCheck)
 			echoAll(t, poolFill(t, p, 3))
 		})
 	}
@@ -350,14 +382,23 @@ func TestPoolYieldsHandshakesToFirstSession(t *testing.T) {
 }
 
 func TestPoolCloseGivesUpOpening(t *testing.T) {
+	t.Run("stuck", func(t *testing.T) { poolCloseOpening(t, time.Hour) })
+	// It succeeds before it can be given up.
+	t.Run("late", func(t *testing.T) { poolCloseOpening(t, poolYield/2) })
+}
+
+func poolCloseOpening(t *testing.T, delay time.Duration) {
 	synctest.Test(t, func(t *testing.T) {
 		srv := echoServer(4, Limits{})
 		defer srv.Close()
 		var opens atomic.Int32
 		first, err := ConnectWith(t.Context(), []Path{{Name: "A", Open: func(ctx context.Context) (io.ReadWriteCloser, error) {
 			if opens.Add(1) > 1 {
-				<-ctx.Done()
-				return nil, ctx.Err()
+				select {
+				case <-time.After(delay):
+				case <-ctx.Done():
+					return nil, ctx.Err()
+				}
 			}
 			a, b := net.Pipe()
 			go srv.Serve(context.Background(), "device", settingsConn{b})
