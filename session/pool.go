@@ -38,7 +38,7 @@ type Pool struct {
 
 	mu       sync.Mutex
 	clients  []*Client     // replaced on every change, never modified
-	opening  chan struct{} // closed when the current attempt is over
+	changing chan struct{} // closed once the session being opened or retired is
 	opened   time.Time     // when the latest extra session began
 	retryAt  time.Time
 	isClosed bool
@@ -121,8 +121,8 @@ func (p *Pool) grow(clients []*Client) (<-chan struct{}, error) {
 	if p.isClosed {
 		return nil, net.ErrClosed
 	}
-	if p.opening != nil {
-		return p.opening, nil
+	if p.changing != nil {
+		return p.changing, nil
 	}
 	if len(clients) != len(p.clients) || clients[len(clients)-1] != p.clients[len(clients)-1] {
 		return poolChanged, nil
@@ -133,7 +133,7 @@ func (p *Pool) grow(clients []*Client) (<-chan struct{}, error) {
 		return nil, ErrCapacity
 	}
 	ready := make(chan struct{})
-	p.opening = ready
+	p.changing = ready
 	// Not a child of the first session: the end of that one must leave the
 	// others time for BYE.
 	ctx, cancel := context.WithCancel(context.WithoutCancel(p.first.st.ctx))
@@ -155,7 +155,7 @@ func (p *Pool) open(ctx context.Context, cancel context.CancelFunc, ready chan s
 					continue
 				}
 				p.mu.Lock()
-				if p.opening == ready { // not once it carries streams
+				if p.changing == ready { // not once it carries streams
 					cancel()
 				}
 				p.mu.Unlock()
@@ -167,7 +167,7 @@ func (p *Pool) open(ctx context.Context, cancel context.CancelFunc, ready chan s
 	opts.OnEvent = nil
 	c, err := ConnectWith(ctx, p.first.paths, opts)
 	p.mu.Lock()
-	p.opening = nil
+	p.changing = nil
 	stale := p.isClosed || ctx.Err() != nil
 	if err != nil || stale {
 		p.retryAt = time.Now().Add(poolRetry)
@@ -215,6 +215,8 @@ func (p *Pool) watch(c *Client) {
 		case <-tick.C:
 		}
 		used := p.used.Swap(false)
+		gone := make(chan struct{})
+		p.mu.Lock()
 		c.st.mu.Lock()
 		if used || len(c.st.streams) != 0 {
 			quiet = 0
@@ -226,11 +228,22 @@ func (p *Pool) watch(c *Client) {
 			// Under the same lock as the check: a dial that comes now
 			// fails with ErrClosed and starts over without this session.
 			c.st.closing = true
+			// The next session waits until the exit is rid of this one.
+			if p.changing == nil {
+				p.changing = gone
+			}
 		}
 		c.st.mu.Unlock()
+		p.mu.Unlock()
 		if retire {
 			p.drop(c)
 			c.Close()
+			p.mu.Lock()
+			if p.changing == gone {
+				p.changing = nil
+			}
+			p.mu.Unlock()
+			close(gone)
 			return
 		}
 	}

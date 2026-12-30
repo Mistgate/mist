@@ -148,6 +148,66 @@ func TestPoolKeepsSessionOfShortStreams(t *testing.T) {
 	})
 }
 
+type stuckConn struct {
+	settingsConn
+	stuck  *atomic.Bool
+	closed chan struct{}
+	once   sync.Once
+}
+
+func (c *stuckConn) Write(b []byte) (int, error) {
+	if c.stuck.Load() {
+		<-c.closed
+		return 0, net.ErrClosed
+	}
+	return c.settingsConn.Write(b)
+}
+
+func (c *stuckConn) Close() error {
+	c.once.Do(func() { close(c.closed) })
+	return c.settingsConn.Close()
+}
+
+// While an extra session says BYE, the next one waits: never three at once.
+func TestPoolWaitsForRetiredSession(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := echoServer(4, Limits{})
+		defer srv.Close()
+		var opens atomic.Int32
+		var stuck atomic.Bool
+		first, err := ConnectWith(t.Context(), []Path{{Name: "A", Open: func(context.Context) (io.ReadWriteCloser, error) {
+			a, b := net.Pipe()
+			go srv.Serve(context.Background(), "device", settingsConn{b})
+			if opens.Add(1) == 2 {
+				return &stuckConn{settingsConn: settingsConn{a}, stuck: &stuck, closed: make(chan struct{})}, nil
+			}
+			return settingsConn{a}, nil
+		}}}, Options{Stall: time.Hour})
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := NewPool(first)
+		defer p.Close()
+		poolFill(t, p, 4)
+		poolFill(t, p, 1)[0].(*Stream).Abort()
+		time.Sleep(time.Second)
+		p.mu.Lock()
+		extra := p.clients[1]
+		p.mu.Unlock()
+		stuck.Store(true)
+		time.Sleep((poolQuietChecks+1)*poolCheck - 900*time.Millisecond)
+		if !extra.over() {
+			t.Fatal("the extra session is not retired")
+		}
+		poolFill(t, p, 1)
+		select {
+		case <-extra.done:
+		default:
+			t.Fatal("another session opened before the retired one was gone")
+		}
+	})
+}
+
 func TestPoolStopsAtItsMaximum(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		srv := echoServer(4, Limits{})
