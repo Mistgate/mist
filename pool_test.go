@@ -53,12 +53,13 @@ func TestPoolRecoversEverySession(t *testing.T) {
 	}}
 	defer hc.CloseIdleConnections()
 	const limit = 3
+	events := make(chan session.PathSwitch, 8)
 	first, err := NewDeviceClientWithOptions(ctx, []string{a.URL + "/mist/v1", b.URL + "/mist/v1"},
-		pipe.Device{ID: "device-1", PrivateKey: key}, hc, session.Options{MaxStreams: limit})
+		pipe.Device{ID: "device-1", PrivateKey: key}, hc, session.Options{MaxStreams: limit, OnEvent: func(ev session.PathSwitch) { events <- ev }})
 	if err != nil {
 		t.Fatal(err)
 	}
-	pool := session.NewPool(first, 2)
+	pool := session.NewPool(first)
 	defer pool.Close()
 	var conns []net.Conn
 	echo := func(round int) {
@@ -88,6 +89,11 @@ func TestPoolRecoversEverySession(t *testing.T) {
 	down.Store(true)
 	a.CloseClientConnections()
 	echo(2)
+	select {
+	case <-events:
+	case <-ctx.Done():
+		t.Fatal("no event from the first session")
+	}
 	all := pool.Sessions()
 	if len(all) != 2 || accepted.Load() != 2*limit {
 		t.Fatalf("%d sessions, %d connections to the origin", len(all), accepted.Load())
@@ -96,5 +102,9 @@ func TestPoolRecoversEverySession(t *testing.T) {
 		if s.Streams != limit || s.Epoch < 2 || s.Path != b.Listener.Addr().String() || !s.DeviceAuthenticated || !s.ProtectedResume {
 			t.Fatalf("session %d: %+v", i, s)
 		}
+	}
+	pool.Close()
+	if n := len(events); n != 0 {
+		t.Fatalf("%d events from the extra session", n)
 	}
 }

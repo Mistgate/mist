@@ -6,6 +6,7 @@ import (
 	"io"
 	"net"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -67,7 +68,7 @@ func TestPoolOpensSecondSessionOnlyWhenFull(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		srv := echoServer(MaxStreamLimit, Limits{})
 		defer srv.Close()
-		p := NewPool(connectAs(t, srv, "device", MaxStreamLimit), 2)
+		p := NewPool(connectAs(t, srv, "device", MaxStreamLimit))
 		defer p.Close()
 		conns := poolFill(t, p, 256)
 		poolStreams(t, p, 256)
@@ -102,16 +103,34 @@ func TestPoolOpensSecondSessionOnlyWhenFull(t *testing.T) {
 	})
 }
 
+// The minute without streams is one minute, not the sum of several pauses.
+func TestPoolCountsQuietFromLastStream(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := echoServer(4, Limits{})
+		defer srv.Close()
+		p := NewPool(connectAs(t, srv, "device", 0))
+		defer p.Close()
+		poolFill(t, p, 4)
+		for range 4 {
+			conn := poolFill(t, p, 1)[0]
+			time.Sleep(poolCheck)
+			conn.(*Stream).Abort()
+			time.Sleep((poolQuietChecks - 1) * poolCheck)
+			poolStreams(t, p, 4, 0)
+		}
+	})
+}
+
 func TestPoolStopsAtItsMaximum(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		srv := echoServer(4, Limits{})
 		defer srv.Close()
-		p := NewPool(connectAs(t, srv, "device", 0), 3)
+		p := NewPool(connectAs(t, srv, "device", 0))
 		defer p.Close()
-		poolFill(t, p, 12)
-		poolStreams(t, p, 4, 4, 4)
+		poolFill(t, p, 8)
+		poolStreams(t, p, 4, 4)
 		poolRefused(t, p)
-		poolStreams(t, p, 4, 4, 4)
+		poolStreams(t, p, 4, 4)
 	})
 }
 
@@ -121,7 +140,7 @@ func TestPoolDoesNotGrowOnRefusalByExit(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		srv := echoServer(4, Limits{Streams: 3})
 		defer srv.Close()
-		p := NewPool(connectAs(t, srv, "device", 0), 2)
+		p := NewPool(connectAs(t, srv, "device", 0))
 		defer p.Close()
 		poolFill(t, p, 3)
 		poolRefused(t, p)
@@ -135,7 +154,7 @@ func TestPoolWithEmptyReserve(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		srv := echoServer(MaxStreamLimit, Limits{ExtraStreams: 2 * (MaxStreamLimit - DefaultMaxStreams), Streams: MaxStreamLimit + 3})
 		defer srv.Close()
-		p := NewPool(connectAs(t, srv, "device", MaxStreamLimit), 2)
+		p := NewPool(connectAs(t, srv, "device", MaxStreamLimit))
 		defer p.Close()
 		conns := poolFill(t, p, MaxStreamLimit-1)
 		srv.streams.mu.Lock()
@@ -165,9 +184,10 @@ func TestPoolAsksOnceAtDeviceCap(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		srv := echoServer(4, Limits{Streams: 5})
 		defer srv.Close()
-		p := NewPool(connectAs(t, srv, "device", 0), 2)
+		p := NewPool(connectAs(t, srv, "device", 0))
 		defer p.Close()
-		conns := poolFill(t, p, 5)
+		conns := poolFill(t, p, 4)
+		poolFill(t, p, 1)
 		third := connectAs(t, srv, "device", 0)
 		defer third.Close()
 		conns[0].(*Stream).Abort()
@@ -187,7 +207,7 @@ func TestPoolSurvivesLossOfExtraSession(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		srv := echoServer(4, Limits{})
 		defer srv.Close()
-		p := NewPool(connectAs(t, srv, "device", 0), 2)
+		p := NewPool(connectAs(t, srv, "device", 0))
 		defer p.Close()
 		conns := poolFill(t, p, 4)
 		lost := poolFill(t, p, 2)
@@ -245,7 +265,7 @@ func TestPoolPausesAfterFailedSession(t *testing.T) {
 			broken = value
 			return opens
 		}
-		p := NewPool(first, 2)
+		p := NewPool(first)
 		defer p.Close()
 		conns := poolFill(t, p, 4)
 		set(true)
@@ -270,13 +290,12 @@ func TestPoolDialDuringRetirement(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			srv := echoServer(4, Limits{})
 			defer srv.Close()
-			p := NewPool(connectAs(t, srv, "device", 0), 2)
+			p := NewPool(connectAs(t, srv, "device", 0))
 			defer p.Close()
 			poolFill(t, p, 4)
 			poolFill(t, p, 1)[0].(*Stream).Abort()
-			// The first check sees the stream that was opened, the rest none.
 			// This timer and the last check fire at the same instant.
-			time.Sleep((poolQuietChecks + 1) * poolCheck)
+			time.Sleep(poolQuietChecks * poolCheck)
 			echoAll(t, poolFill(t, p, 3))
 		})
 	}
@@ -304,7 +323,7 @@ func TestPoolYieldsHandshakesToFirstSession(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		p := NewPool(first, 2)
+		p := NewPool(first)
 		defer p.Close()
 		conns := poolFill(t, p, 4)
 		set(true)
@@ -330,12 +349,48 @@ func TestPoolYieldsHandshakesToFirstSession(t *testing.T) {
 	})
 }
 
+func TestPoolCloseGivesUpOpening(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := echoServer(4, Limits{})
+		defer srv.Close()
+		var opens atomic.Int32
+		first, err := ConnectWith(t.Context(), []Path{{Name: "A", Open: func(ctx context.Context) (io.ReadWriteCloser, error) {
+			if opens.Add(1) > 1 {
+				<-ctx.Done()
+				return nil, ctx.Err()
+			}
+			a, b := net.Pipe()
+			go srv.Serve(context.Background(), "device", settingsConn{b})
+			return settingsConn{a}, nil
+		}}}, Options{Stall: time.Hour})
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := NewPool(first)
+		poolFill(t, p, 4)
+		dialed := make(chan error, 1)
+		go func() {
+			_, err := p.DialContext(t.Context(), "tcp", "echo.test:443")
+			dialed <- err
+		}()
+		synctest.Wait()
+		started := time.Now()
+		p.Close()
+		if d := time.Since(started); d > time.Second {
+			t.Errorf("Close took %v", d)
+		}
+		if err := <-dialed; err == nil {
+			t.Error("dial after Close")
+		}
+	})
+}
+
 // The end of the first session still lets the extra one say BYE.
 func TestPoolEndsWithFirstSession(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		srv := echoServer(4, Limits{})
 		defer srv.Close()
-		p := NewPool(connectAs(t, srv, "device", 0), 2)
+		p := NewPool(connectAs(t, srv, "device", 0))
 		poolFill(t, p, 6)
 		p.first.st.stop(ErrExpired)
 		<-p.Done()
@@ -352,8 +407,8 @@ func TestPoolCloseLeavesNothingOnExit(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		srv := echoServer(4, Limits{})
 		defer srv.Close()
-		p := NewPool(connectAs(t, srv, "device", 0), 3)
-		poolFill(t, p, 9)
+		p := NewPool(connectAs(t, srv, "device", 0))
+		poolFill(t, p, 6)
 		clients := p.clients
 		p.Close()
 		for i, c := range clients {
