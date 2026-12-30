@@ -370,24 +370,31 @@ func (c *Client) Close() error {
 	return nil
 }
 func (c *Client) DialContext(ctx context.Context, network, addr string) (net.Conn, error) {
+	conn, _, err := c.dial(ctx, network, addr)
+	return conn, err
+}
+
+// dial also reports whether the session had room for the stream. ErrCapacity
+// with room is the exit's refusal.
+func (c *Client) dial(ctx context.Context, network, addr string) (conn net.Conn, room bool, err error) {
 	spec, err := frame.Target(network, addr)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	s := c.st
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if ctx.Err() != nil {
-		return nil, ctx.Err()
+		return nil, false, ctx.Err()
 	}
 	if s.err != nil {
-		return nil, s.err
+		return nil, false, s.err
 	}
 	if s.closing {
-		return nil, net.ErrClosed
+		return nil, false, net.ErrClosed
 	}
 	if len(s.streams) >= s.params.limit() || s.high == math.MaxUint32 {
-		return nil, ErrCapacity
+		return nil, false, ErrCapacity
 	}
 	s.high++
 	st := s.create(s.high, network, addr, spec)
@@ -402,11 +409,11 @@ func (c *Client) DialContext(ctx context.Context, network, addr string) (net.Con
 		s.mu.Lock()
 		if ctx.Err() != nil {
 			st.abort(frame.Canceled)
-			return nil, ctx.Err()
+			return nil, true, ctx.Err()
 		}
 	}
 	if st.err != nil {
-		return nil, st.err
+		return nil, true, st.err
 	}
-	return st, nil
+	return st, true, nil
 }
